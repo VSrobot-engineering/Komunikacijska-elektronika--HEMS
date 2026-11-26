@@ -1,0 +1,930 @@
+[
+ {
+  "id": "hems_tab",
+  "type": "tab",
+  "label": "HEMS – digitalni dvojček",
+  "disabled": false,
+  "info": "Fizična hiša (simulirana) + hiša A s pravili + hiša B, ki jo vodi digitalni dvojček v brskalniku (prototip v3).\nMQTT teme: hems/napoved, hems/meritve, hems/ukaz, hems/stanje/A, hems/stanje/B."
+ },
+ {
+  "id": "e3c9c373c82d6d5b",
+  "type": "mqtt-broker",
+  "name": "Lokalni MQTT posrednik",
+  "broker": "localhost",
+  "port": "1883",
+  "clientid": "",
+  "autoConnect": true,
+  "usetls": false,
+  "protocolVersion": "4",
+  "keepalive": "60",
+  "cleansession": true,
+  "autoUnsubscribe": true,
+  "birthTopic": "",
+  "birthQos": "0",
+  "birthPayload": "",
+  "birthMsg": {},
+  "closeTopic": "",
+  "closeQos": "0",
+  "closePayload": "",
+  "closeMsg": {},
+  "willTopic": "",
+  "willQos": "0",
+  "willPayload": "",
+  "willMsg": {},
+  "userProps": "",
+  "sessionExpiry": ""
+ },
+ {
+  "id": "04c03c247adedbd6",
+  "type": "websocket-listener",
+  "path": "/ws/hems",
+  "wholemsg": "false"
+ },
+ {
+  "id": "c280e281e5a65991",
+  "type": "ui_base",
+  "theme": {
+   "name": "theme-light",
+   "lightTheme": {
+    "default": "#0094CE",
+    "baseColor": "#0094CE",
+    "baseFont": "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Oxygen-Sans,Ubuntu,Cantarell,Helvetica Neue,sans-serif",
+    "edited": false
+   },
+   "darkTheme": {
+    "default": "#097479",
+    "baseColor": "#097479",
+    "baseFont": "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Oxygen-Sans,Ubuntu,Cantarell,Helvetica Neue,sans-serif",
+    "edited": false
+   },
+   "customTheme": {
+    "name": "Untitled Theme 1",
+    "default": "#4B7930",
+    "baseColor": "#4B7930",
+    "baseFont": "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Oxygen-Sans,Ubuntu,Cantarell,Helvetica Neue,sans-serif"
+   },
+   "themeState": {},
+   "angularTheme": {
+    "primary": "indigo",
+    "accents": "blue",
+    "warn": "red",
+    "background": "grey",
+    "palette": "light"
+   }
+  },
+  "site": {
+   "name": "HEMS – nadzorna plošča",
+   "hideToolbar": "false",
+   "allowSwipe": "false",
+   "lockMenu": "false",
+   "allowTempTheme": "true",
+   "dateFormat": "DD.MM.YYYY",
+   "sizes": {
+    "sx": 48,
+    "sy": 48,
+    "gx": 6,
+    "gy": 6,
+    "cx": 6,
+    "cy": 6,
+    "px": 0,
+    "py": 0
+   }
+  }
+ },
+ {
+  "id": "e0d9d8bfc6338417",
+  "type": "ui_tab",
+  "name": "HEMS",
+  "icon": "dashboard",
+  "order": 1,
+  "disabled": false,
+  "hidden": false
+ },
+ {
+  "id": "7688c6085a25c8e4",
+  "type": "ui_group",
+  "name": "Stanje hiš A in B",
+  "tab": "e0d9d8bfc6338417",
+  "order": 1,
+  "disp": true,
+  "width": "6",
+  "collapse": false,
+  "className": ""
+ },
+ {
+  "id": "5f22a1d1faebb193",
+  "type": "ui_group",
+  "name": "Omrežje, baterija in strošek",
+  "tab": "e0d9d8bfc6338417",
+  "order": 2,
+  "disp": true,
+  "width": "12",
+  "collapse": false,
+  "className": ""
+ },
+ {
+  "id": "5952067045212686",
+  "type": "ui_group",
+  "name": "Nastavitve simulacije",
+  "tab": "e0d9d8bfc6338417",
+  "order": 3,
+  "disp": true,
+  "width": "6",
+  "collapse": false,
+  "className": ""
+ },
+ {
+  "id": "a9f7e97965d6cf79",
+  "type": "comment",
+  "z": "hems_tab",
+  "name": "1 · Knjižnica: model HEMS + fizika hiše",
+  "info": "Ob zagonu (zavihek »On Start«) naloži model HEMS (engine.js iz prototipa) in pomožne funkcije v globalni kontekst (HEMS, NR).",
+  "x": 200,
+  "y": 40,
+  "wires": []
+ },
+ {
+  "id": "42837085ab5e49e3",
+  "type": "function",
+  "z": "hems_tab",
+  "name": "Knjižnica HEMS (On Start)",
+  "func": "// Vsa koda je v zavihku »On Start«.\nreturn null;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "/* ==========================================================================\n   HEMS – simulacijski model (čisti JavaScript, brez odvisnosti)\n   Vse privzete vrednosti so SIMULACIJSKE PREDPOSTAVKE za demonstracijo,\n   ne podatki iz magistrskih nalog.\n   ========================================================================== */\n(function (root) {\n  'use strict';\n\n  const DEFAULTS = {\n    dt: 0.25, // časovni korak [h]\n    pv: { on: true, Pp: 6.0, factor: 1.0, season: 'pomlad', sunrise: 6.5, sunset: 19.5, peak: 0.75 },\n    bat: { on: true, cap: 10, Pch: 5, Pdis: 5, soc0: 50, socMin: 10, socMax: 95, etaCh: 95, etaDis: 95 },\n    grid: {\n      tariff: 'dvotarifna', vt: 0.20, mt: 0.12, vtStart: 6, vtEnd: 22, sell: 0.06,\n      dynAdd: 0.08, dynSellFactor: 1.0, Pimp: 11, Pexp: 11\n    },\n    loads: {\n      base: { on: true, E: 7.0, shape: 'standard' },\n      hp: { on: true, E: 9.0, Pmax: 3.0, flex: true },\n      boiler: { on: true, E: 4.0, P: 2.0, s: 10, e: 20, start: 17 },\n      wash: { on: true, P: 1.2, D: 2.0, s: 8, e: 22, start: 19 },\n      dish: { on: true, P: 1.0, D: 2.0, s: 8, e: 23, start: 21 },\n      ev: { on: true, E: 14.0, P: 7.4, s: 18, e: 7, start: 18 }\n    },\n    hems: { gridCharge: true, terminal: true, forecast: true, fcErr: 0 },\n    profile: 'standard',\n    hhCount: 3,\n    community: { mode: 'none', Ptp: 12 },\n    households: [\n      { profile: 'par', pv: true, bat: true },\n      { profile: 'druzina', pv: true, bat: false },\n      { profile: 'upokojenca', pv: false, bat: false },\n      { profile: 'domaDelo', pv: true, bat: true }\n    ]\n  };\n\n  /* ---------- profili porabe uporabnikov (simulacijske predpostavke) ---------- */\n  const PROFILES = {\n    standard: { label: 'Privzeto gospodinjstvo', short: 'Privzeto', base: { E: 7.0, shape: 'standard' }, hp: { E: 9 },\n      boiler: { E: 4, start: 17 }, wash: { on: true, start: 19 }, dish: { on: true, start: 21 }, ev: { on: true, E: 14, s: 18, e: 7 },\n      opis: 'Referenčni profil prototipa: jutranja in večerna konica, EV zvečer.' },\n    par: { label: 'Zaposlen par (odsoten 8–17)', short: 'Zaposlen par', base: { E: 6.0, shape: 'par' }, hp: { E: 8 },\n      boiler: { E: 3.5, start: 18 }, wash: { on: true, start: 19 }, dish: { on: true, start: 21 }, ev: { on: true, E: 12, s: 18, e: 7 },\n      opis: 'Podnevi skoraj ni porabe; konici zjutraj in zvečer; vozilo doma od 18.00 do 7.00.' },\n    druzina: { label: 'Družina z otroki', short: 'Družina', base: { E: 10.0, shape: 'druzina' }, hp: { E: 11 },\n      boiler: { E: 6, start: 17 }, wash: { on: true, start: 17 }, dish: { on: true, start: 20 }, ev: { on: true, E: 16, s: 17, e: 7 },\n      opis: 'Največja poraba: več tople vode, popoldanska in večerna konica, večje vozilo.' },\n    upokojenca: { label: 'Upokojenca (doma ves dan)', short: 'Upokojenca', base: { E: 6.5, shape: 'doma' }, hp: { E: 9 },\n      boiler: { E: 3, start: 10 }, wash: { on: true, start: 10 }, dish: { on: true, start: 13 }, ev: { on: false, E: 0, s: 18, e: 7 },\n      opis: 'Poraba razporejena čez dan s konico ob kosilu; brez električnega vozila.' },\n    domaDelo: { label: 'Delo od doma', short: 'Delo od doma', base: { E: 8.0, shape: 'pisarna' }, hp: { E: 9 },\n      boiler: { E: 4, start: 18 }, wash: { on: true, start: 12 }, dish: { on: true, start: 14 }, ev: { on: true, E: 6, s: 18, e: 8 },\n      opis: 'Enakomerna dnevna poraba (računalniki, pisarna doma), manjše vozilo.' }\n  };\n  /** Uveljavi profil uporabnika na parametrih; porabniki izven seznama allowed ostanejo izključeni. */\n  function applyProfile(p, key, allowed) {\n    const pr = PROFILES[key] || PROFILES.standard, L = p.loads;\n    const ok = (k) => !allowed || allowed.includes(k);\n    p.profile = key;\n    L.base.E = pr.base.E; L.base.shape = pr.base.shape; L.base.on = ok('base');\n    L.hp.E = pr.hp.E; L.hp.on = ok('hp');\n    L.boiler.E = pr.boiler.E; L.boiler.start = pr.boiler.start; L.boiler.on = ok('boiler');\n    L.wash.start = pr.wash.start; L.wash.on = pr.wash.on && ok('wash');\n    L.dish.start = pr.dish.start; L.dish.on = pr.dish.on && ok('dish');\n    L.ev.E = pr.ev.E; L.ev.s = pr.ev.s; L.ev.e = pr.ev.e; L.ev.start = pr.ev.s; L.ev.on = pr.ev.on && ok('ev');\n    return p;\n  }\n\n  const LOAD_KEYS = ['base', 'hp', 'boiler', 'wash', 'dish', 'ev'];\n  const LOAD_NAMES = {\n    base: 'Osnovna poraba', hp: 'Toplotna črpalka', boiler: 'Električni bojler',\n    wash: 'Pralni stroj', dish: 'Pomivalni stroj', ev: 'Polnjenje EV'\n  };\n  const SEASONS = {\n    poletje: { sunrise: 5.5, sunset: 20.5, peak: 0.78, label: 'Poletje (jasno)' },\n    pomlad: { sunrise: 6.5, sunset: 19.5, peak: 0.75, label: 'Pomlad / jesen' },\n    zima: { sunrise: 7.5, sunset: 16.5, peak: 0.55, label: 'Zima' }\n  };\n\n  const clone = (o) => JSON.parse(JSON.stringify(o));\n  const SUB = 12; // podkoraki za povprečenje profilov znotraj koraka\n  const EPS = 1e-7;\n\n  /* ---------- pomožne funkcije ---------- */\n  function avgOverStep(fn, k, dt) {\n    let s = 0;\n    for (let j = 0; j < SUB; j++) s += fn(k * dt + (j + 0.5) * dt / SUB);\n    return s / SUB;\n  }\n  const gauss = (t, m, s) => Math.exp(-0.5 * ((t - m) / s) ** 2);\n\n  /** Ali je korak k (interval [k·dt, (k+1)·dt)) v celoti znotraj okna [s, e)? Okno lahko prečka polnoč. */\n  function inWindow(k, dt, s, e) {\n    const a = k * dt + EPS, b = (k + 1) * dt - EPS;\n    if (Math.abs(s - e) < EPS) return true; // celodnevno okno\n    if (s < e) return a >= s && b <= e;\n    return a >= s || b <= e;\n  }\n\n  /* ---------- profili ---------- */\n  function pvShape(t, pv) {\n    if (t <= pv.sunrise || t >= pv.sunset) return 0;\n    return Math.sin(Math.PI * (t - pv.sunrise) / (pv.sunset - pv.sunrise)) ** 2;\n  }\n  function pvProfile(p, N) {\n    const pv = p.pv, out = new Array(N).fill(0);\n    if (!pv.on) return out;\n    for (let k = 0; k < N; k++) out[k] = pv.Pp * pv.factor * pv.peak * avgOverStep((t) => pvShape(t, pv), k, p.dt);\n    return out;\n  }\n  const sig = (x) => 1 / (1 + Math.exp(-x));\n  const BASE_SHAPES = {\n    standard: (t) => 0.25 + 0.9 * gauss(t, 7.5, 1.0) + 0.35 * gauss(t, 12.5, 1.2) + 1.3 * gauss(t, 19.5, 1.8),\n    par: (t) => 0.2 + 1.0 * gauss(t, 6.8, 0.8) + 1.6 * gauss(t, 19.5, 1.6) + 0.3 * gauss(t, 22, 1),\n    druzina: (t) => 0.3 + 1.0 * gauss(t, 7, 1.0) + 0.55 * gauss(t, 13.5, 1.5) + 1.5 * gauss(t, 19, 2.0),\n    doma: (t) => 0.25 + 0.6 * gauss(t, 8, 1.2) + 1.0 * gauss(t, 12, 1.3) + 0.4 * gauss(t, 15.5, 2.0) + 0.9 * gauss(t, 19, 1.8),\n    pisarna: (t) => 0.25 + 0.7 * gauss(t, 7.5, 1.0) + 0.45 * sig((t - 8.5) * 3) * sig((17.5 - t) * 3) + 1.0 * gauss(t, 19.5, 1.8)\n  };\n  function baseShape(t, shape) { return (BASE_SHAPES[shape] || BASE_SHAPES.standard)(t); }\n  function hpShape(t) { return 1 + 0.35 * Math.cos(2 * Math.PI * (t - 5) / 24); } // več ponoči/zjutraj (hladneje)\n\n  function normalizedProfile(shapeFn, E, N, dt) {\n    const raw = []; let sum = 0;\n    for (let k = 0; k < N; k++) { const v = avgOverStep(shapeFn, k, dt); raw.push(v); sum += v * dt; }\n    return raw.map((v) => (sum > 0 ? v * E / sum : 0));\n  }\n\n  function dynPrice(t) { // demonstracijska krivulja borzne cene [€/kWh] (\\\"račja krivulja\\\")\n    return 0.10 + 0.06 * gauss(t, 8, 1.5) - 0.06 * gauss(t, 13.5, 2.5) + 0.12 * gauss(t, 19.5, 1.8) - 0.02 * gauss(t, 3.5, 2.5);\n  }\n  function priceProfile(p, N) {\n    const g = p.grid, buy = [], sell = [];\n    for (let k = 0; k < N; k++) {\n      if (g.tariff === 'dvotarifna') {\n        const vt = midIn(k, p.dt, g.vtStart, g.vtEnd); // tarifni blok po sredini koraka\n        buy.push(vt ? g.vt : g.mt); sell.push(g.sell);\n      } else {\n        const b = avgOverStep(dynPrice, k, p.dt);\n        buy.push(+(b + g.dynAdd).toFixed(5)); sell.push(+Math.max(0, b * g.dynSellFactor).toFixed(5));\n      }\n    }\n    return { buy, sell };\n  }\n  function midIn(k, dt, s, e) {\n    const m = (k + 0.5) * dt;\n    return s < e ? m >= s && m < e : m >= s || m < e;\n  }\n\n  /* ---------- porabniki ---------- */\n  function machineSteps(m, dt) {\n    const n = Math.max(1, Math.round(m.D / dt));\n    return { n, Peff: m.P * m.D / (n * dt) }; // energija cikla ostane P·D\n  }\n  function machineStarts(m, N, dt, n) {\n    const starts = [];\n    for (let k = 0; k + n <= N; k++) {\n      let ok = true;\n      for (let j = 0; j < n; j++) if (!inWindow(k + j, dt, m.s, m.e)) { ok = false; break; }\n      if (ok) starts.push(k);\n    }\n    return starts;\n  }\n  function allowedSteps(l, N, dt) {\n    const a = [];\n    for (let k = 0; k < N; k++) if (inWindow(k, dt, l.s, l.e)) a.push(k);\n    return a;\n  }\n\n  /** Pripravi vse vhodne podatke za izbrani korak (skupno za oba načina in za MILP-preverjanje). */\n  function prepare(params) {\n    const p = params, dt = p.dt, N = Math.round(24 / dt);\n    const L = p.loads;\n    const pv = pvProfile(p, N);\n    const pr = priceProfile(p, N);\n    const base = L.base.on ? normalizedProfile((t) => baseShape(t, L.base.shape), L.base.E, N, dt) : new Array(N).fill(0);\n    let hpRef = L.hp.on ? normalizedProfile(hpShape, L.hp.E, N, dt) : new Array(N).fill(0);\n    // HP referenčni profil omejimo z Pmax (preostanek bi bil nepokrit)\n    hpRef = hpRef.map((v) => Math.min(v, L.hp.Pmax));\n    const hpBlocks = [];\n    const bl = Math.max(1, Math.round(6 / dt)); // 6-urni bloki toplotne vztrajnosti\n    for (let b = 0; b < N; b += bl) {\n      const idx = []; let E = 0;\n      for (let k = b; k < Math.min(N, b + bl); k++) { idx.push(k); E += hpRef[k] * dt; }\n      hpBlocks.push({ idx, E });\n    }\n    const machines = {};\n    ['wash', 'dish'].forEach((key) => {\n      const m = L[key]; const { n, Peff } = machineSteps(m, dt);\n      machines[key] = { n, Peff, starts: m.on ? machineStarts(m, N, dt, n) : [], pref: Math.round(m.start / dt) % N };\n    });\n    const cont = {};\n    ['boiler', 'ev'].forEach((key) => {\n      const l = L[key];\n      cont[key] = { allowed: l.on ? allowedSteps(l, N, dt) : [], pref: Math.round(l.start / dt) % N };\n    });\n    const D = { N, dt, pv, buy: pr.buy, sell: pr.sell, base, hpRef, hpBlocks, machines, cont };\n    // zunanji vhodni podatki (npr. napoved iz Node-RED za digitalnega dvojčka)\n    if (p.ext) ['pv', 'base', 'buy', 'sell'].forEach((k) => { if (Array.isArray(p.ext[k]) && p.ext[k].length === N) D[k] = p.ext[k].slice(); });\n    return D;\n  }\n\n  /* ---------- razvrščanje porabnikov ---------- */\n  // Način A: po nastavitvah uporabnika\n  function scheduleA(p, D) {\n    const { N, dt } = D, L = p.loads, sched = {}, unmet = {};\n    sched.base = D.base.slice();\n    sched.hp = D.hpRef.slice();\n    ['boiler', 'ev'].forEach((key) => {\n      const l = L[key], arr = new Array(N).fill(0);\n      let rem = l.on ? l.E : 0;\n      const allowedSet = new Set(D.cont[key].allowed);\n      for (let i = 0; i < N && rem > EPS; i++) {\n        const k = (D.cont[key].pref + i) % N;\n        if (!allowedSet.has(k)) continue;\n        const e = Math.min(l.P * dt, rem); arr[k] = e / dt; rem -= e;\n      }\n      sched[key] = arr; unmet[key] = Math.max(0, rem);\n    });\n    ['wash', 'dish'].forEach((key) => {\n      const m = D.machines[key], arr = new Array(N).fill(0);\n      if (L[key].on) {\n        if (m.starts.length) {\n          let best = m.starts[0];\n          m.starts.forEach((k) => { if (Math.abs(k - m.pref) < Math.abs(best - m.pref)) best = k; });\n          for (let j = 0; j < m.n; j++) arr[best + j] = m.Peff;\n          unmet[key] = 0; sched[key + 'Start'] = best;\n        } else unmet[key] = L[key].P * L[key].D;\n      } else unmet[key] = 0;\n      sched[key] = arr;\n    });\n    return { sched, unmet };\n  }\n\n  // Način B: hevristika – razvrščanje po efektivni mejni ceni (PV-prebitek = odkupna cena, sicer nakupna)\n  function scheduleB(p, D) {\n    const { N, dt } = D, L = p.loads, sched = {}, unmet = {};\n    sched.base = D.base.slice();\n    const resid = D.pv.map((v, k) => v - D.base[k]); // prebitek PV [kW]\n    const hpFlex = L.hp.on && L.hp.flex;\n    if (!hpFlex) { sched.hp = D.hpRef.slice(); for (let k = 0; k < N; k++) resid[k] -= sched.hp[k]; }\n\n    // usklajevanje v skupnosti (zaporedno odločanje): agg = neto uvoz že razporejenih gospodinjstev [kW]\n    const C = p.coord || null, agg = C ? C.agg : null, kap = C ? C.kappa : 0;\n    const Ptp = C && C.Ptp > 0 ? C.Ptp : Infinity;\n    const marg = (k) => (resid[k] * dt > EPS ? D.sell[k] : D.buy[k]) + (agg ? kap * (agg[k] + Math.max(0, -resid[k])) : 0);\n    function greedy(steps, E, Pmax, arr) {\n      let rem = greedyPass(steps, E, Pmax, arr, true);\n      if (rem > EPS && isFinite(Ptp)) rem = greedyPass(steps, rem, Pmax, arr, false);\n      return rem;\n    }\n    function greedyPass(steps, E, Pmax, arr, useLim) {\n      let rem = E;\n      const delta = Math.max(0.005, Math.min(0.05, E / 60));\n      let guard = 0;\n      while (rem > EPS && guard++ < 100000) {\n        let best = -1, bp = Infinity, bs = -Infinity;\n        for (const k of steps) {\n          if (arr[k] >= Pmax - EPS) continue;\n          if (useLim && agg && Ptp - agg[k] + resid[k] <= EPS) continue; // skupna omejitev moči (TP)\n          const pr = marg(k);\n          if (pr < bp - 1e-12 || (Math.abs(pr - bp) <= 1e-12 && resid[k] > bs)) { best = k; bp = pr; bs = resid[k]; }\n        }\n        if (best < 0) break;\n        let e = Math.min(delta, rem, (Pmax - arr[best]) * dt);\n        if (resid[best] * dt > EPS) e = Math.min(e, resid[best] * dt); // ne prečkaj meje prebitka\n        if (useLim && agg && isFinite(Ptp)) e = Math.min(e, (Ptp - agg[best] + resid[best]) * dt);\n        arr[best] += e / dt; resid[best] -= e / dt; rem -= e;\n      }\n      return Math.max(0, rem);\n    }\n\n    // zvezni prilagodljivi porabniki – večji najprej\n    const items = [];\n    if (L.ev.on) items.push({ key: 'ev', E: L.ev.E });\n    if (hpFlex) items.push({ key: 'hp', E: L.hp.E });\n    if (L.boiler.on) items.push({ key: 'boiler', E: L.boiler.E });\n    items.sort((a, b) => b.E - a.E);\n    ['ev', 'boiler', 'hp'].forEach((k) => { sched[k] = sched[k] || new Array(N).fill(0); unmet[k] = 0; });\n    for (const it of items) {\n      if (it.key === 'hp') {\n        let u = 0;\n        for (const b of D.hpBlocks) u += greedy(b.idx, b.E, L.hp.Pmax, sched.hp);\n        unmet.hp = u;\n      } else {\n        unmet[it.key] = greedy(D.cont[it.key].allowed, L[it.key].E, L[it.key].P, sched[it.key]);\n      }\n    }\n    // nepretrgani cikli strojev – izbira začetka z najnižjim mejnim stroškom\n    ['wash', 'dish'].forEach((key) => {\n      const m = D.machines[key], arr = new Array(N).fill(0);\n      unmet[key] = 0;\n      if (L[key].on) {\n        if (!m.starts.length) unmet[key] = L[key].P * L[key].D;\n        else {\n          let best = -1, bc = Infinity;\n          for (const k of m.starts) {\n            let c = 0;\n            for (let j = 0; j < m.n; j++) {\n              const t = k + j, sur = Math.max(0, resid[t]);\n              c += (D.sell[t] * Math.min(m.Peff, sur) + D.buy[t] * Math.max(0, m.Peff - sur)) * dt;\n              if (agg) {\n                const impAfter = Math.max(0, m.Peff - resid[t]);\n                c += kap * dt * m.Peff * (agg[t] + impAfter);\n                if (agg[t] + impAfter > Ptp + 1e-9) c += 10;\n              }\n            }\n            const better = c < bc - 1e-9 || (Math.abs(c - bc) <= 1e-9 && Math.abs(k - m.pref) < Math.abs(best - m.pref));\n            if (better) { bc = c; best = k; }\n          }\n          for (let j = 0; j < m.n; j++) { arr[best + j] = m.Peff; resid[best + j] -= m.Peff; }\n          sched[key + 'Start'] = best;\n        }\n      }\n      sched[key] = arr;\n    });\n    return { sched, unmet };\n  }\n\n  // Način B BREZ NAPOVEDI: HEMS pozna le preteklost in trenutno stanje (prebitek PV, trenutna cena, rok naprave)\n  function scheduleOnline(p, D) {\n    const { N, dt } = D, L = p.loads, sched = {}, unmet = {};\n    sched.base = D.base.slice();\n    const resid = D.pv.map((v, k) => v - D.base[k]);\n    const hpFlex = L.hp.on && L.hp.flex;\n    if (!hpFlex) { sched.hp = D.hpRef.slice(); for (let k = 0; k < N; k++) resid[k] -= sched.hp[k]; }\n    else sched.hp = new Array(N).fill(0);\n    const items = [];\n    if (L.ev.on) items.push({ key: 'ev', steps: D.cont.ev.allowed, E: L.ev.E, P: L.ev.P });\n    if (hpFlex) D.hpBlocks.forEach((b) => items.push({ key: 'hp', steps: b.idx, E: b.E, P: L.hp.Pmax }));\n    if (L.boiler.on) items.push({ key: 'boiler', steps: D.cont.boiler.allowed, E: L.boiler.E, P: L.boiler.P });\n    items.forEach((it) => { it.rem = it.E; it.set = new Set(it.steps); sched[it.key] = sched[it.key] || new Array(N).fill(0); });\n    ['ev', 'boiler'].forEach((k) => { sched[k] = sched[k] || new Array(N).fill(0); });\n    const mach = ['wash', 'dish'].filter((k) => L[k].on).map((k) => ({ key: k, m: D.machines[k], started: false }));\n    ['wash', 'dish'].forEach((k) => { sched[k] = new Array(N).fill(0); unmet[k] = 0; });\n    let seenMin = Infinity;\n    for (let t = 0; t < N; t++) {\n      seenMin = Math.min(seenMin, D.buy[t]);\n      const cheapNow = D.buy[t] <= seenMin + 1e-9; // najnižja cena, kar jih je HEMS do zdaj videl\n      for (const it of items) {\n        if (!it.set.has(t) || it.rem <= EPS) continue;\n        const after = it.steps.filter((s) => s > t).length;\n        const must = Math.max(0, it.rem - after * it.P * dt) / dt; // rok: kar se ne bo več dalo dovesti\n        let want = 0;\n        if (resid[t] > EPS) want = Math.min(it.P, resid[t]);\n        if (cheapNow) want = it.P;\n        let head = Math.max(0, p.grid.Pimp + resid[t]); // prosta priključna moč (uvoz = −resid)\n        if (p.coord && p.coord.Ptp > 0) head = Math.min(head, Math.max(0, p.coord.Ptp - p.coord.agg[t] + resid[t])); // skupna omejitev\n        want = Math.min(want, head);\n        const P = Math.min(it.P - sched[it.key][t], it.rem / dt, Math.max(must, want));\n        if (P > EPS) { sched[it.key][t] += P; resid[t] -= P; it.rem -= P * dt; }\n      }\n      for (const mc of mach) {\n        if (mc.started || !mc.m.starts.includes(t)) continue;\n        const last = mc.m.starts[mc.m.starts.length - 1];\n        let fits = true;\n        for (let j = 0; j < mc.m.n; j++) {\n          if (p.grid.Pimp + resid[t + j] < mc.m.Peff) fits = false;\n          if (p.coord && p.coord.Ptp > 0 && p.coord.Ptp - p.coord.agg[t + j] + resid[t + j] < mc.m.Peff) fits = false;\n        }\n        if (((resid[t] >= 0.5 * mc.m.Peff || cheapNow) && fits) || t === last) {\n          for (let j = 0; j < mc.m.n; j++) { sched[mc.key][t + j] = mc.m.Peff; resid[t + j] -= mc.m.Peff; }\n          sched[mc.key + 'Start'] = t; mc.started = true;\n        }\n      }\n    }\n    unmet.ev = 0; unmet.boiler = 0; unmet.hp = 0;\n    items.forEach((it) => { unmet[it.key] = (unmet[it.key] || 0) + Math.max(0, it.rem); });\n    mach.forEach((mc) => { if (!mc.started) unmet[mc.key] = L[mc.key].P * L[mc.key].D; });\n    return { sched, unmet };\n  }\n\n  // izvedba načrta baterije (narejenega na napovedi) ob dejanski proizvodnji; odstopanja pokrije omrežje\n  function executePlan(plan, d, B, dt, gridCharge) {\n    const N = d.length, ch = new Array(N).fill(0), dis = new Array(N).fill(0);\n    if (!B.on) return { ch, dis };\n    let E = B.E0;\n    for (let t = 0; t < N; t++) {\n      if (plan.ch[t] > 0) {\n        let c = Math.max(0, Math.min(plan.ch[t], B.Pch, (B.Emax - E) / (B.ec * dt)));\n        if (!gridCharge) c = Math.min(c, Math.max(-d[t], 0));\n        ch[t] = c; E += B.ec * c * dt;\n      } else if (plan.dis[t] > 0) {\n        const x = Math.max(0, Math.min(plan.dis[t], B.Pdis, (E - B.Emin) * B.ed / dt, Math.max(d[t], 0)));\n        dis[t] = x; E -= x / B.ed * dt;\n      }\n      E = Math.min(B.Emax, Math.max(B.Emin, E));\n    }\n    return { ch, dis };\n  }\n\n  /* ---------- baterija ---------- */\n  function batParams(p) {\n    const b = p.bat;\n    const cap = b.on ? b.cap : 0;\n    const Emin = cap * b.socMin / 100, Emax = cap * b.socMax / 100;\n    const E0 = Math.min(Emax, Math.max(Emin, cap * b.soc0 / 100));\n    return { on: b.on && cap > 0, cap, Emin, Emax, E0, Pch: b.Pch, Pdis: b.Pdis, ec: b.etaCh / 100, ed: b.etaDis / 100 };\n  }\n\n  // Način A: pravila (PV → poraba → baterija → omrežje; primanjkljaj: baterija → omrežje)\n  function batteryRules(d, B, dt) {\n    const N = d.length, ch = new Array(N).fill(0), dis = new Array(N).fill(0);\n    let E = B.E0;\n    for (let k = 0; k < N; k++) {\n      if (!B.on) continue;\n      if (d[k] < 0) {\n        const c = Math.max(0, Math.min(-d[k], B.Pch, (B.Emax - E) / (B.ec * dt)));\n        ch[k] = c; E += B.ec * c * dt;\n      } else if (d[k] > 0) {\n        const x = Math.max(0, Math.min(d[k], B.Pdis, (E - B.Emin) * B.ed / dt));\n        dis[k] = x; E -= x / B.ed * dt;\n      }\n      E = Math.min(B.Emax, Math.max(B.Emin, E));\n    }\n    return { ch, dis };\n  }\n\n  // Način B: dinamično programiranje po diskretiziranem SOC (optimalno za podproblem baterije pri danem odjemu)\n  function batteryDP(d, buy, sell, B, g, dt, opt) {\n    const N = d.length, ch = new Array(N).fill(0), dis = new Array(N).fill(0);\n    if (!B.on) return { ch, dis };\n    const Lv = 600;\n    const h = Math.max(1e-4, (B.Emax - B.Emin) / Lv);\n    const kmin = Math.ceil((B.Emin - B.E0) / h - 1e-9), kmax = Math.floor((B.Emax - B.E0) / h + 1e-9);\n    const S = kmax - kmin + 1, i0 = -kmin;\n    const up = Math.floor(B.Pch * B.ec * dt / h + 1e-9), dn = Math.floor(B.Pdis / B.ed * dt / h + 1e-9);\n    const W = up + dn + 1;\n    const stepCost = new Float64Array(N * W);\n    for (let t = 0; t < N; t++) {\n      for (let q = -dn; q <= up; q++) {\n        const dE = q * h; let pch = 0, pdis = 0, c = 0;\n        if (q > 0) { pch = dE / (B.ec * dt); if (!opt.gridCharge && pch > Math.max(-d[t], 0) + 1e-9) c = Infinity; }\n        else if (q < 0) { pdis = -dE * B.ed / dt; if (pdis > Math.max(d[t], 0) + 1e-9) c = Infinity; }\n        if (c === 0) {\n          const gr = d[t] + pch - pdis;\n          const imp = Math.max(gr, 0); let ex = Math.max(-gr, 0); ex = Math.min(ex, g.Pexp);\n          let pen = imp > g.Pimp + 1e-9 ? 1e3 * (imp - g.Pimp) : 0;\n          if (opt.agg) {\n            pen += opt.kappa * dt * imp * (opt.agg[t] + imp);\n            if (opt.Ptp > 0 && opt.agg[t] + imp > opt.Ptp + 1e-9) pen += 1e3 * (opt.agg[t] + imp - opt.Ptp);\n          }\n          // majhen konveksen člen samo za razreševanje enakovrednih rešitev (gladkejši potek); vpliv < 0,01 €/dan\n          c = (buy[t] * imp - sell[t] * ex) * dt + pen + 1e-6 * Math.abs(dE) + 2e-5 * (imp * imp + ex * ex) * dt;\n        }\n        stepCost[t * W + q + dn] = c;\n      }\n    }\n    let V = new Float64Array(S);\n    for (let i = 0; i < S; i++) V[i] = opt.terminal && i < i0 ? Infinity : 0;\n    const choice = new Int32Array(N * S);\n    for (let t = N - 1; t >= 0; t--) {\n      const Vn = new Float64Array(S);\n      for (let i = 0; i < S; i++) {\n        let best = Infinity, bj = i;\n        const jlo = Math.max(0, i - dn), jhi = Math.min(S - 1, i + up);\n        for (let j = jlo; j <= jhi; j++) {\n          const v = stepCost[t * W + (j - i) + dn] + V[j];\n          if (v < best) { best = v; bj = j; }\n        }\n        Vn[i] = best; choice[t * S + i] = bj;\n      }\n      V = Vn;\n    }\n    let i = i0;\n    if (!isFinite(V[i0])) return batteryRules(d, B, dt); // ni izvedljivo – varovalka\n    for (let t = 0; t < N; t++) {\n      const j = choice[t * S + i], q = j - i;\n      if (q > 0) ch[t] = q * h / (B.ec * dt); else if (q < 0) dis[t] = -q * h * B.ed / dt;\n      i = j;\n    }\n    return { ch, dis };\n  }\n\n  /* ---------- simulacija ---------- */\n  function simulate(params, mode) {\n    const p = params, D = prepare(p), { N, dt } = D;\n    const B = batParams(p);\n    const forecast = p.hems.forecast !== false;\n    const err = (p.hems.fcErr || 0) / 100;\n    let sched, unmet, bat, pvFc = null;\n    if (mode === 'A') ({ sched, unmet } = scheduleA(p, D));\n    else if (forecast) {\n      pvFc = D.pv.map((v) => Math.max(0, v * (1 + err)));\n      ({ sched, unmet } = scheduleB(p, Object.assign({}, D, { pv: pvFc })));\n    } else ({ sched, unmet } = scheduleOnline(p, D));\n    const load = new Array(N).fill(0);\n    LOAD_KEYS.forEach((k) => { if (sched[k]) for (let t = 0; t < N; t++) load[t] += sched[k][t]; });\n    const d = load.map((v, t) => v - D.pv[t]);\n    if (mode === 'A' || !forecast) bat = batteryRules(d, B, dt);\n    else {\n      const dFc = load.map((v, t) => v - pvFc[t]);\n      const plan = batteryDP(dFc, D.buy, D.sell, B, p.grid, dt, { gridCharge: p.hems.gridCharge, terminal: p.hems.terminal, agg: p.coord ? p.coord.agg : null, kappa: p.coord ? p.coord.kappa : 0, Ptp: p.coord ? p.coord.Ptp : 0 });\n      bat = Math.abs(err) < 1e-9 ? plan : executePlan(plan, d, B, dt, p.hems.gridCharge);\n    }\n\n    const R = {\n      mode, forecast: mode === 'B' && forecast, fcErr: mode === 'B' && forecast ? err : 0, pvFc, N, dt, pv: D.pv, buy: D.buy, sell: D.sell, sched, unmet, load,\n      ch: bat.ch, dis: bat.dis, imp: [], exp: [], curt: [], pvUsed: [], E: [], soc: [],\n      flows: [], B\n    };\n    let E = B.E0;\n    for (let t = 0; t < N; t++) {\n      const gr = load[t] + bat.ch[t] - bat.dis[t] - D.pv[t];\n      let imp = Math.max(gr, 0), ex = Math.max(-gr, 0), curt = 0;\n      if (ex > p.grid.Pexp) { curt = ex - p.grid.Pexp; ex = p.grid.Pexp; }\n      if (imp < 1e-9) imp = 0; if (ex < 1e-9) ex = 0;\n      const pvUsed = D.pv[t] - curt;\n      E += (B.ec * bat.ch[t] - bat.dis[t] / B.ed) * dt;\n      R.imp.push(imp); R.exp.push(ex); R.curt.push(curt); R.pvUsed.push(pvUsed);\n      R.E.push(E); R.soc.push(B.cap > 0 ? 100 * E / B.cap : 0);\n      // razčlenitev tokov\n      const pv2load = Math.min(pvUsed, load[t]);\n      const pv2bat = Math.min(pvUsed - pv2load, bat.ch[t]);\n      const bat2load = Math.min(bat.dis[t], load[t] - pv2load);\n      const grid2load = Math.max(0, load[t] - pv2load - bat2load);\n      const grid2bat = Math.max(0, bat.ch[t] - pv2bat);\n      R.flows.push({ pv2load, pv2bat, pv2grid: ex, bat2load, grid2load, grid2bat });\n    }\n    R.socStart = B.cap > 0 ? 100 * B.E0 / B.cap : 0;\n    R.kpi = kpis(R, p);\n    R.checks = checks(R, p, D);\n    return R;\n  }\n\n  function sum(a, dt) { let s = 0; for (const v of a) s += v; return s * dt; }\n\n  function kpis(R, p) {\n    const dt = R.dt;\n    const Epv = sum(R.pv, dt), Ecurt = sum(R.curt, dt), Eload = sum(R.load, dt);\n    const Eimp = sum(R.imp, dt), Eexp = sum(R.exp, dt), Ech = sum(R.ch, dt), Edis = sum(R.dis, dt);\n    let cost = 0, costImp = 0, revExp = 0;\n    for (let t = 0; t < R.N; t++) { costImp += R.buy[t] * R.imp[t] * dt; revExp += R.sell[t] * R.exp[t] * dt; }\n    cost = costImp - revExp;\n    const Eself = Epv - Eexp - Ecurt; // lokalno porabljena PV energija (neposredno + prek baterije)\n    const dE = (R.E[R.N - 1] ?? R.B.E0) - R.B.E0;\n    const pRef = R.buy.reduce((a, b) => a + b, 0) / R.N;\n    const unmetTot = Object.values(R.unmet).reduce((a, b) => a + b, 0);\n    let socMinV = Infinity, socMaxV = -Infinity;\n    R.soc.forEach((s) => { socMinV = Math.min(socMinV, s); socMaxV = Math.max(socMaxV, s); });\n    socMinV = Math.min(socMinV, R.socStart); socMaxV = Math.max(socMaxV, R.socStart);\n    return {\n      Epv, Ecurt, Eload, Eimp, Eexp, Ech, Edis, cost, costImp, revExp,\n      selfCons: Epv > EPS ? Eself / Epv : 0,\n      selfSuff: Eload > EPS ? Math.max(0, 1 - Eimp / Eload) : 0,\n      dEbat: dE, costAdj: cost - dE * pRef, pRef,\n      losses: Ech - Edis - dE,\n      socMin: R.B.cap > 0 ? socMinV : NaN, socMax: R.B.cap > 0 ? socMaxV : NaN,\n      socEnd: R.B.cap > 0 ? R.soc[R.N - 1] : NaN,\n      unmet: unmetTot, peakImp: Math.max(...R.imp)\n    };\n  }\n\n  function checks(R, p, D) {\n    const out = [], dt = R.dt, B = R.B, tol = 1e-6;\n    let maxRes = 0;\n    for (let t = 0; t < R.N; t++) {\n      const res = R.pvUsed[t] + R.imp[t] + R.dis[t] - R.load[t] - R.ch[t] - R.exp[t];\n      maxRes = Math.max(maxRes, Math.abs(res));\n    }\n    out.push({ ok: maxRes < tol, label: 'Energijska bilanca v vsakem koraku', detail: `največje odstopanje ${maxRes.toExponential(1)} kW` });\n    const pvSplit = R.flows.reduce((a, f, t) => a + f.pv2load + f.pv2bat + f.pv2grid + R.curt[t], 0) * dt;\n    out.push({ ok: Math.abs(pvSplit - R.kpi.Epv) < 1e-5, label: 'Energija ne nastaja brez vira (PV = poraba + baterija + izvoz + omejitev)', detail: `${pvSplit.toFixed(3)} kWh = ${R.kpi.Epv.toFixed(3)} kWh` });\n    if (B.on) {\n      const okSoc = R.E.every((e) => e >= B.Emin - tol && e <= B.Emax + tol);\n      out.push({ ok: okSoc, label: 'SOC ostaja med SOC_min in SOC_max', detail: `${R.kpi.socMin.toFixed(1)} – ${R.kpi.socMax.toFixed(1)} % (meje ${p.bat.socMin}–${p.bat.socMax} %)` });\n      const okP = R.ch.every((c) => c <= B.Pch + tol) && R.dis.every((x) => x <= B.Pdis + tol);\n      out.push({ ok: okP, label: 'Moči polnjenja in praznjenja niso presežene', detail: `maks. ${Math.max(...R.ch).toFixed(2)} / ${Math.max(...R.dis).toFixed(2)} kW` });\n      const simul = R.ch.some((c, t) => c > tol && R.dis[t] > tol);\n      out.push({ ok: !simul, label: 'Ni hkratnega polnjenja in praznjenja', detail: simul ? 'zaznano' : 'v nobenem koraku' });\n      const lhs = R.kpi.dEbat, rhs = (B.ec * R.kpi.Ech - R.kpi.Edis / B.ed);\n      out.push({ ok: Math.abs(lhs - rhs) < 1e-5, label: 'Izkoristki upoštevani: ΔE = η_c·E_pol − E_praz/η_p', detail: `${lhs.toFixed(3)} = ${rhs.toFixed(3)} kWh; izgube ${R.kpi.losses.toFixed(2)} kWh` });\n    }\n    const both = R.imp.some((v, t) => v > tol && R.exp[t] > tol);\n    out.push({ ok: !both, label: 'Ni hkratnega uvoza in izvoza', detail: both ? 'zaznano' : 'v nobenem koraku' });\n    const over = Math.max(...R.imp) > p.grid.Pimp + tol;\n    out.push({ ok: !over, label: 'Priključna moč (uvoz) ni presežena', detail: `maks. uvoz ${Math.max(...R.imp).toFixed(2)} kW ≤ ${p.grid.Pimp} kW` });\n    // zahteve prilagodljivih porabnikov\n    const L = p.loads; const parts = []; let okLoads = true;\n    ['boiler', 'ev'].forEach((k) => {\n      if (!L[k].on) return;\n      const e = sum(R.sched[k], dt), allowed = new Set(D.cont[k].allowed);\n      const outside = R.sched[k].some((v, t) => v > tol && !allowed.has(t));\n      const pOver = R.sched[k].some((v) => v > L[k].P + tol);\n      const ok = Math.abs(e - L[k].E) < 1e-4 && !outside && !pOver;\n      okLoads = okLoads && ok;\n      parts.push(`${LOAD_NAMES[k]} ${e.toFixed(2)}/${L[k].E} kWh${outside ? ' (izven okna!)' : ''}`);\n    });\n    ['wash', 'dish'].forEach((k) => {\n      if (!L[k].on) return;\n      const e = sum(R.sched[k], dt), st = R.sched[k + 'Start'];\n      const ok = st !== undefined && Math.abs(e - L[k].P * L[k].D) < 1e-4;\n      okLoads = okLoads && ok;\n      parts.push(`${LOAD_NAMES[k]} ${ok ? 'start ' + fmtT(st * dt) : 'ni izvedljivo'}`);\n    });\n    if (L.hp.on) {\n      const e = sum(R.sched.hp, dt), target = D.hpRef.reduce((a, b) => a + b, 0) * dt;\n      const ok = Math.abs(e - target) < 1e-4 && R.sched.hp.every((v) => v <= L.hp.Pmax + tol);\n      okLoads = okLoads && ok;\n      parts.push(`TČ ${e.toFixed(2)}/${target.toFixed(2)} kWh`);\n    }\n    out.push({ ok: okLoads, label: 'Prilagodljivi porabniki izpolnijo energijo v dovoljenem oknu', detail: parts.join('; ') || 'ni vključenih porabnikov' });\n    out.push({ ok: true, label: 'Dnevni kazalniki izračunani iz časovnih profilov (Σ P·Δt)', detail: `${R.N} korakov × ${dt * 60} min` });\n    return out;\n  }\n\n  function fmtT(h) {\n    const m = Math.round(h * 60) % (24 * 60 + 1);\n    const hh = Math.floor(m / 60), mm = m % 60;\n    return String(hh).padStart(2, '0') + '.' + String(mm).padStart(2, '0');\n  }\n\n  function runBoth(params) { return { A: simulate(params, 'A'), B: simulate(params, 'B') }; }\n  /** A, B z napovedjo (Bf), B brez napovedi (Bn); B = tisti, ki ga izbira stikalo. */\n  function runAll(params) {\n    const pf = clone(params); pf.hems.forecast = true;\n    const pn = clone(params); pn.hems.forecast = false;\n    const A = simulate(params, 'A'), Bf = simulate(pf, 'B'), Bn = simulate(pn, 'B');\n    return { A, Bf, Bn, B: params.hems.forecast !== false ? Bf : Bn };\n  }\n  /**\n   * Skupnost gospodinjstev v načinu B.\n   * coord: 'none' = vsak HEMS zase (sočasno, vsi vidijo isti cenovni signal);\n   *        'fixed' = zaporedno v vrstnem redu 1, 2, 3 …; 'adaptive' = zaporedno po prioriteti\n   *        P_r = α·log(gen_r+ε)/log(gen_EC+ε) + β·log(cons_r+ε)/log(cons_EC+ε) (Gomes in sod., 2026, en. 8).\n   * Pri zaporednem odločanju vsako naslednje gospodinjstvo vidi neto uvoz že razporejenih (agg).\n   */\n  function runCommunity(params, hhs, opts) {\n    const qs = hhs.map((hh) => householdParams(params, hh));\n    const A = qs.map((q) => simulate(q, 'A'));\n    const N = A[0].N;\n    let order = qs.map((_, i) => i);\n    let prio = null;\n    if (opts.coord === 'adaptive') {\n      const eps = 1, al = opts.alpha ?? 1, be = opts.beta ?? 1;\n      const gen = A.map((r) => r.kpi.Epv), cons = A.map((r) => r.kpi.Eload);\n      const gEC = gen.reduce((a, b) => a + b, 0), cEC = cons.reduce((a, b) => a + b, 0);\n      prio = qs.map((_, i) => al * Math.log(gen[i] + eps) / Math.log(gEC + eps) + be * Math.log(cons[i] + eps) / Math.log(cEC + eps));\n      order.sort((a, b) => prio[b] - prio[a]);\n    }\n    const B = new Array(qs.length);\n    const agg = new Array(N).fill(0);\n    for (const i of order) {\n      const q = qs[i];\n      if (opts.coord !== 'none') q.coord = { agg: agg.slice(), kappa: opts.kappa ?? 0.004, Ptp: opts.Ptp || 0 };\n      B[i] = simulate(q, 'B');\n      if (opts.coord !== 'none') for (let t = 0; t < N; t++) agg[t] += B[i].imp[t] - B[i].exp[t];\n    }\n    return { qs, A, B, order, prio };\n  }\n  /** Parametri posameznega gospodinjstva v soseski (skupne nastavitve PV, baterije, omrežja + profil). */\n  function householdParams(params, hh) {\n    const q = clone(params);\n    applyProfile(q, hh.profile);\n    q.pv.on = !!hh.pv; q.bat.on = !!hh.bat;\n    return q;\n  }\n\n  const API = { batteryRules, executePlan, DEFAULTS, LOAD_KEYS, LOAD_NAMES, SEASONS, PROFILES, applyProfile, householdParams, runCommunity, clone, prepare, simulate, runBoth, runAll, fmtT, inWindow, batParams };\n  root.HEMS = API;\n  if (typeof module !== 'undefined' && module.exports) module.exports = API;\n})(typeof globalThis !== 'undefined' ? globalThis : this);\n\n\n// --- model je zdaj v globalThis.HEMS ---\nglobal.set('HEMS', globalThis.HEMS);\n\n// ===== Knjižnica HEMS za Node-RED (pomožne funkcije fizične hiše) =====\n// Pričakuje, da je v globalnem kontekstu že model HEMS (engine.js).\nconst H = global.get('HEMS');\nconst LOADS = ['hp', 'boiler', 'wash', 'dish', 'ev']; // vodljivi porabniki (osnovna poraba ni vodljiva)\n\nfunction rng(seed) { // mulberry32 – ponovljivo naključje (isto vreme za hišo A in B)\n  let a = seed >>> 0;\n  return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };\n}\nfunction glajenSum(r, N, alfa) { // AR(1) šum, glajen (počasni oblaki)\n  const out = []; let x = 0;\n  for (let k = 0; k < N; k++) { x = alfa * x + (1 - alfa) * (2 * r() - 1) * 2.2; out.push(Math.max(-1, Math.min(1, x))); }\n  return out;\n}\n\n/** Ustvari dan: napoved (za HEMS) in dejanske vrednosti (»fizični svet«). */\nfunction novDan(dan, nast) {\n  const p = H.clone(H.DEFAULTS);\n  const D = H.prepare(p), N = D.N, dt = D.dt;\n  const k = (nast.oblacnost || 0) / 100; // 0 … 0,8\n  const r = rng(1000 + dan * 7919 + (nast.seme || 0));\n  const oblak = glajenSum(r, N, 0.85).map((v) => 0.5 + 0.5 * v); // 0 … 1\n  const sumPor = glajenSum(r, N, 0.6);\n  const pvFc = D.pv.map((v) => v * (1 - 0.5 * k)); // napoved = pričakovana vrednost\n  const pvAct = D.pv.map((v, i) => Math.max(0, v * (1 - k * oblak[i])));\n  const baseAct = D.base.map((v, i) => Math.max(0.05, v * (1 + 0.15 * sumPor[i])));\n  return { dan, N, dt, p, pvFc, baseFc: D.base, buy: D.buy, sell: D.sell, pvAct, baseAct };\n}\n\n/** Pravilo za baterijo (način A): presežek PV v baterijo, primanjkljaj iz baterije. */\nfunction pravilaBaterija(E, d, B, dt) {\n  if (!B.on) return { ch: 0, dis: 0 };\n  if (d < 0) return { ch: Math.max(0, Math.min(-d, B.Pch, (B.Emax - E) / (B.ec * dt))), dis: 0 };\n  if (d > 0) return { ch: 0, dis: Math.max(0, Math.min(d, B.Pdis, (E - B.Emin) * B.ed / dt)) };\n  return { ch: 0, dis: 0 };\n}\n\n/** En korak fizične hiše: izvede zahtevane moči, upošteva fizikalne meje, izračuna omrežje in strošek. */\nfunction korak(hs, m, P, zah, p) {\n  const B = H.batParams(p), dt = m.dt;\n  const Lv = LOADS.reduce((s, key) => s + (P[key] || 0), 0);\n  const load = m.base + Lv;\n  let ch = 0, dis = 0;\n  if (B.on) {\n    if (zah.ch > 0) ch = Math.max(0, Math.min(zah.ch, B.Pch, (B.Emax - hs.E) / (B.ec * dt)));\n    else if (zah.dis > 0) dis = Math.max(0, Math.min(zah.dis, B.Pdis, (hs.E - B.Emin) * B.ed / dt));\n  }\n  const gr = load + ch - dis - m.pv;\n  let imp = Math.max(0, gr), exp = Math.max(0, -gr), curt = 0;\n  if (exp > p.grid.Pexp) { curt = exp - p.grid.Pexp; exp = p.grid.Pexp; }\n  hs.E = Math.min(B.Emax, Math.max(B.Emin, hs.E + (B.ec * ch - dis / B.ed) * dt));\n  const cena = (m.buy * imp - m.sell * exp) * dt;\n  hs.cost += cena; hs.Eimp += imp * dt; hs.Eexp += exp * dt;\n  const r3 = (x) => Math.round(x * 1000) / 1000;\n  const Pout = {}; LOADS.forEach((key) => { Pout[key] = r3(P[key] || 0); });\n  return { dan: m.dan, t: m.t, ura: m.ura, pv: r3(m.pv), base: r3(m.base), load: r3(load), P: Pout, ch: r3(ch), dis: r3(dis), imp: r3(imp), exp: r3(exp), curt: r3(curt),\n    soc: B.cap > 0 ? r3(100 * hs.E / B.cap) : 0, cena: r3(cena), strosek: r3(hs.cost), Eimp: r3(hs.Eimp), Eexp: r3(hs.Eexp) };\n}\n\n/** Novo stanje hiše na začetku dneva. */\nfunction zacetnoStanje(p) { return { E: H.batParams(p).E0, cost: 0, Eimp: 0, Eexp: 0 }; }\n\n/** Urnik porabnikov po pravilih (način A, po nastavitvah uporabnika). */\nfunction urnikA(napoved) {\n  const q = H.clone(napoved.p);\n  q.ext = { pv: napoved.pvFc, base: napoved.baseFc, buy: napoved.buy, sell: napoved.sell };\n  return H.simulate(q, 'A').sched;\n}\n\nglobal.set('NR', { LOADS, rng, novDan, pravilaBaterija, korak, zacetnoStanje, urnikA });\n\nnode.status({ fill: 'green', shape: 'dot', text: 'model naložen' });\n",
+  "finalize": "",
+  "libs": [],
+  "x": 200,
+  "y": 80,
+  "wires": [
+   []
+  ]
+ },
+ {
+  "id": "9ab62b5ef34a9854",
+  "type": "comment",
+  "z": "hems_tab",
+  "name": "2 · Fizični svet: ura, vreme, meritve → MQTT",
+  "info": "Vsak korak (15 min simuliranega časa) objavi hems/meritve; na začetku dneva še hems/napoved (ohranjeno sporočilo).",
+  "x": 220,
+  "y": 140,
+  "wires": []
+ },
+ {
+  "id": "1a41f8e075ac2bd5",
+  "type": "ui_text",
+  "z": "hems_tab",
+  "group": "7688c6085a25c8e4",
+  "order": 1,
+  "width": "6",
+  "height": "1",
+  "name": "Simulirani čas",
+  "label": "Simulirani čas",
+  "format": "{{msg.payload}}",
+  "layout": "col-center",
+  "className": "",
+  "style": false,
+  "font": "",
+  "fontSize": 16,
+  "color": "#000000",
+  "x": 720,
+  "y": 220,
+  "wires": []
+ },
+ {
+  "id": "0fec8450e0297058",
+  "type": "mqtt out",
+  "z": "hems_tab",
+  "name": "MQTT objava",
+  "topic": "",
+  "qos": "0",
+  "retain": "",
+  "respTopic": "",
+  "contentType": "",
+  "userProps": "",
+  "correl": "",
+  "expiry": "",
+  "broker": "e3c9c373c82d6d5b",
+  "x": 720,
+  "y": 180,
+  "wires": []
+ },
+ {
+  "id": "50f3fca4c6134bd0",
+  "type": "function",
+  "z": "hems_tab",
+  "name": "Ura in vreme",
+  "func": "// ===== Ura in vreme: »fizični svet« (simulacija meritev) =====\n// Vhod: tik vsakih 0,25 s. Izhod 1: sporočila MQTT (napoved, meritve). Izhod 2: prikaz ure.\nconst NR = global.get('NR');\nconst nast = flow.get('nast') || { oblacnost: 30, hitrost: 4, pavza: false };\nif (msg.topic === 'ponastavi') { context.set('s', null); flow.set('dan', null); return [null, { payload: 'ponastavljeno' }]; }\nif (nast.pavza) return null;\nlet s = context.get('s') || { dan: 0, t: -1, tik: 0 };\ns.tik++;\nif (s.tik < (nast.hitrost || 4)) { context.set('s', s); return null; }\ns.tik = 0;\nconst out = [];\nlet dan = flow.get('dan');\ns.t++;\nif (!dan || s.t >= dan.N) {\n  s.dan++; s.t = 0;\n  dan = NR.novDan(s.dan, nast);\n  flow.set('dan', dan);\n  out.push({ topic: 'hems/napoved', retain: true, payload: { dan: dan.dan, N: dan.N, dt: dan.dt, p: dan.p, pvFc: dan.pvFc, baseFc: dan.baseFc, buy: dan.buy, sell: dan.sell } });\n}\nconst t = s.t, ura = t * dan.dt;\nconst hh = String(Math.floor(ura)).padStart(2, '0') + '.' + String(Math.round((ura % 1) * 60)).padStart(2, '0');\nout.push({ topic: 'hems/meritve', payload: { dan: dan.dan, t, ura: hh, dt: dan.dt, pv: dan.pvAct[t], base: dan.baseAct[t], buy: dan.buy[t], sell: dan.sell[t] } });\ncontext.set('s', s);\nreturn [out, { payload: 'Dan ' + dan.dan + ' · ' + hh }];\n",
+  "outputs": 2,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 470,
+  "y": 200,
+  "wires": [
+   [
+    "0fec8450e0297058"
+   ],
+   [
+    "1a41f8e075ac2bd5"
+   ]
+  ]
+ },
+ {
+  "id": "a54eba296e7f21fa",
+  "type": "inject",
+  "z": "hems_tab",
+  "name": "tik 0,25 s",
+  "props": [
+   {
+    "p": "payload"
+   },
+   {
+    "p": "topic",
+    "vt": "str"
+   }
+  ],
+  "repeat": "0.25",
+  "crontab": "",
+  "once": true,
+  "onceDelay": "1",
+  "topic": "tik",
+  "payload": "",
+  "payloadType": "date",
+  "x": 220,
+  "y": 200,
+  "wires": [
+   [
+    "50f3fca4c6134bd0"
+   ]
+  ]
+ },
+ {
+  "id": "0a3d72134fb3d6c0",
+  "type": "comment",
+  "z": "hems_tab",
+  "name": "3 · Hiša A (pravila) in hiša B (izvršni del dvojčka)",
+  "info": "Obe hiši dobita iste meritve. Hiša A se odloča po pravilih, hiša B izvaja ukaze dvojčka (hems/ukaz); če ukaza ni, preklopi na pravila.",
+  "x": 260,
+  "y": 280,
+  "wires": []
+ },
+ {
+  "id": "be0e622ba59a1638",
+  "type": "mqtt out",
+  "z": "hems_tab",
+  "name": "MQTT objava",
+  "topic": "",
+  "qos": "0",
+  "retain": "",
+  "respTopic": "",
+  "contentType": "",
+  "userProps": "",
+  "correl": "",
+  "expiry": "",
+  "broker": "e3c9c373c82d6d5b",
+  "x": 760,
+  "y": 340,
+  "wires": []
+ },
+ {
+  "id": "a1693ac7f64f34cd",
+  "type": "function",
+  "z": "hems_tab",
+  "name": "Hiša A – krmilnik s pravili",
+  "func": "// ===== Hiša A: krmilnik po pravilih (način A) + fizika hiše =====\n// Vhod: hems/napoved, hems/meritve (MQTT). Izhod: hems/stanje/A.\nconst NR = global.get('NR');\nif (msg.topic === 'hems/napoved') {\n  context.set('napoved', msg.payload);\n  context.set('urnik', NR.urnikA(msg.payload));\n  context.set('hs', NR.zacetnoStanje(msg.payload.p));\n  return null;\n}\nif (msg.topic !== 'hems/meritve') return null;\nconst nap = context.get('napoved'), urnik = context.get('urnik'), hs = context.get('hs');\nif (!nap || msg.payload.dan !== nap.dan) return null; // čakamo na napoved tega dne\nconst m = msg.payload, t = m.t, B = global.get('HEMS').batParams(nap.p);\nconst P = {}; NR.LOADS.forEach((k) => { P[k] = urnik[k] ? urnik[k][t] : 0; });\nconst d = m.base + NR.LOADS.reduce((s, k) => s + P[k], 0) - m.pv;\nconst zah = NR.pravilaBaterija(hs.E, d, B, m.dt);\nconst st = NR.korak(hs, m, P, zah, nap.p);\nst.krmilnik = 'pravila';\ncontext.set('hs', hs);\nnode.status({ fill: 'blue', shape: 'dot', text: m.ura + ' · SOC ' + Math.round(st.soc) + ' % · ' + st.strosek.toFixed(2) + ' €' });\nreturn { topic: 'hems/stanje/A', payload: st };\n",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 480,
+  "y": 320,
+  "wires": [
+   [
+    "be0e622ba59a1638"
+   ]
+  ]
+ },
+ {
+  "id": "a05cc2fee8a5a86c",
+  "type": "function",
+  "z": "hems_tab",
+  "name": "Hiša B – izvaja ukaze dvojčka",
+  "func": "// ===== Hiša B: izvršni del, ki ga vodi digitalni dvojček (način B) =====\n// Vhod: hems/napoved, hems/meritve, hems/ukaz. Izhod: hems/stanje/B.\n// Če ukaz dvojčka za korak ne pride do naslednjega koraka, hiša B deluje po pravilih (varni način).\nconst NR = global.get('NR');\nconst izvedi = (m, ukaz) => {\n  const nap = context.get('napoved'), hs = context.get('hs');\n  const B = global.get('HEMS').batParams(nap.p);\n  let P, zah;\n  if (ukaz) { P = ukaz.P || {}; zah = { ch: ukaz.ch || 0, dis: ukaz.dis || 0 }; }\n  else {\n    const urnik = context.get('urnik'); P = {};\n    NR.LOADS.forEach((k) => { P[k] = urnik[k] ? urnik[k][m.t] : 0; });\n    const d = m.base + NR.LOADS.reduce((s, k) => s + P[k], 0) - m.pv;\n    zah = NR.pravilaBaterija(hs.E, d, B, m.dt);\n  }\n  const st = NR.korak(hs, m, P, zah, nap.p);\n  st.krmilnik = ukaz ? 'dvojček' : 'pravila (ni ukaza)';\n  context.set('hs', hs); context.set('caka', null);\n  node.status({ fill: ukaz ? 'green' : 'yellow', shape: 'dot', text: m.ura + ' · ' + st.krmilnik + ' · ' + st.strosek.toFixed(2) + ' €' });\n  return { topic: 'hems/stanje/B', payload: st };\n};\nconst out = [];\nif (msg.topic === 'hems/napoved') {\n  const caka = context.get('caka'); if (caka) out.push(izvedi(caka, null)); // zaključi prejšnji dan\n  context.set('napoved', msg.payload);\n  context.set('urnik', NR.urnikA(msg.payload));\n  context.set('hs', NR.zacetnoStanje(msg.payload.p));\n  return [out];\n}\nconst nap = context.get('napoved');\nif (!nap) return null;\nif (msg.topic === 'hems/meritve') {\n  if (msg.payload.dan !== nap.dan) return null;\n  const caka = context.get('caka');\n  if (caka) out.push(izvedi(caka, null)); // dvojček ni odgovoril pravočasno\n  context.set('caka', msg.payload);\n  return [out];\n}\nif (msg.topic === 'hems/ukaz') {\n  const caka = context.get('caka'), u = msg.payload;\n  if (caka && u && u.dan === caka.dan && u.t === caka.t) return izvedi(caka, u);\n}\nreturn null;\n",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 490,
+  "y": 370,
+  "wires": [
+   [
+    "be0e622ba59a1638"
+   ]
+  ]
+ },
+ {
+  "id": "53103ea23329f0e2",
+  "type": "mqtt in",
+  "z": "hems_tab",
+  "name": "hems/+",
+  "topic": "hems/+",
+  "qos": "0",
+  "datatype": "json",
+  "broker": "e3c9c373c82d6d5b",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
+  "x": 210,
+  "y": 340,
+  "wires": [
+   [
+    "a1693ac7f64f34cd",
+    "a05cc2fee8a5a86c"
+   ]
+  ]
+ },
+ {
+  "id": "cb7524d792327e4c",
+  "type": "comment",
+  "z": "hems_tab",
+  "name": "4 · Nadzorna plošča (Node-RED Dashboard)",
+  "info": "Grafi omrežja, SOC in stroška za obe hiši. Odpri http://localhost:1880/ui",
+  "x": 240,
+  "y": 440,
+  "wires": []
+ },
+ {
+  "id": "e26fd7c8b4fd8eaf",
+  "type": "ui_chart",
+  "z": "hems_tab",
+  "name": "Moč na priključku (uvoz + / izvoz −) [kW]",
+  "group": "5f22a1d1faebb193",
+  "order": 1,
+  "width": "12",
+  "height": "4",
+  "label": "Moč na priključku (uvoz + / izvoz −) [kW]",
+  "chartType": "line",
+  "legend": "true",
+  "xformat": "HH:mm:ss",
+  "interpolate": "step",
+  "nodata": "čakam na podatke …",
+  "dot": false,
+  "ymin": "",
+  "ymax": "",
+  "removeOlder": "10",
+  "removeOlderPoints": "96",
+  "removeOlderUnit": "60",
+  "cutout": 0,
+  "useOneColor": false,
+  "useUTC": false,
+  "colors": [
+   "#2a78d6",
+   "#eb6834",
+   "#ff7f0e",
+   "#2ca02c",
+   "#98df8a",
+   "#d62728",
+   "#ff9896",
+   "#9467bd",
+   "#c5b0d5"
+  ],
+  "outputs": 1,
+  "useDifferentColor": false,
+  "className": "",
+  "x": 760,
+  "y": 480,
+  "wires": [
+   []
+  ]
+ },
+ {
+  "id": "3a311ff8b8f78d17",
+  "type": "ui_chart",
+  "z": "hems_tab",
+  "name": "Napolnjenost baterije SOC [%]",
+  "group": "5f22a1d1faebb193",
+  "order": 2,
+  "width": "12",
+  "height": "4",
+  "label": "Napolnjenost baterije SOC [%]",
+  "chartType": "line",
+  "legend": "true",
+  "xformat": "HH:mm:ss",
+  "interpolate": "step",
+  "nodata": "čakam na podatke …",
+  "dot": false,
+  "ymin": "0",
+  "ymax": "100",
+  "removeOlder": "10",
+  "removeOlderPoints": "96",
+  "removeOlderUnit": "60",
+  "cutout": 0,
+  "useOneColor": false,
+  "useUTC": false,
+  "colors": [
+   "#2a78d6",
+   "#eb6834",
+   "#ff7f0e",
+   "#2ca02c",
+   "#98df8a",
+   "#d62728",
+   "#ff9896",
+   "#9467bd",
+   "#c5b0d5"
+  ],
+  "outputs": 1,
+  "useDifferentColor": false,
+  "className": "",
+  "x": 760,
+  "y": 520,
+  "wires": [
+   []
+  ]
+ },
+ {
+  "id": "b9869bec82b6ab24",
+  "type": "ui_chart",
+  "z": "hems_tab",
+  "name": "Strošek od začetka dneva [€]",
+  "group": "5f22a1d1faebb193",
+  "order": 3,
+  "width": "12",
+  "height": "4",
+  "label": "Strošek od začetka dneva [€]",
+  "chartType": "line",
+  "legend": "true",
+  "xformat": "HH:mm:ss",
+  "interpolate": "step",
+  "nodata": "čakam na podatke …",
+  "dot": false,
+  "ymin": "",
+  "ymax": "",
+  "removeOlder": "10",
+  "removeOlderPoints": "96",
+  "removeOlderUnit": "60",
+  "cutout": 0,
+  "useOneColor": false,
+  "useUTC": false,
+  "colors": [
+   "#2a78d6",
+   "#eb6834",
+   "#ff7f0e",
+   "#2ca02c",
+   "#98df8a",
+   "#d62728",
+   "#ff9896",
+   "#9467bd",
+   "#c5b0d5"
+  ],
+  "outputs": 1,
+  "useDifferentColor": false,
+  "className": "",
+  "x": 760,
+  "y": 560,
+  "wires": [
+   []
+  ]
+ },
+ {
+  "id": "32d7508fe69220cb",
+  "type": "ui_gauge",
+  "z": "hems_tab",
+  "name": "SOC hiša A",
+  "group": "7688c6085a25c8e4",
+  "order": 2,
+  "width": "3",
+  "height": "3",
+  "gtype": "gage",
+  "title": "SOC hiša A",
+  "label": "%",
+  "format": "{{value | number:0}}",
+  "min": 0,
+  "max": "100",
+  "colors": [
+   "#e34948",
+   "#eda100",
+   "#1baf7a"
+  ],
+  "seg1": "20",
+  "seg2": "50",
+  "diff": false,
+  "className": "",
+  "x": 740,
+  "y": 600,
+  "wires": []
+ },
+ {
+  "id": "7885444af42e4b30",
+  "type": "ui_gauge",
+  "z": "hems_tab",
+  "name": "SOC hiša B",
+  "group": "7688c6085a25c8e4",
+  "order": 3,
+  "width": "3",
+  "height": "3",
+  "gtype": "gage",
+  "title": "SOC hiša B",
+  "label": "%",
+  "format": "{{value | number:0}}",
+  "min": 0,
+  "max": "100",
+  "colors": [
+   "#e34948",
+   "#eda100",
+   "#1baf7a"
+  ],
+  "seg1": "20",
+  "seg2": "50",
+  "diff": false,
+  "className": "",
+  "x": 740,
+  "y": 640,
+  "wires": []
+ },
+ {
+  "id": "6b663ffb2a8267b2",
+  "type": "ui_text",
+  "z": "hems_tab",
+  "group": "7688c6085a25c8e4",
+  "order": 4,
+  "width": "6",
+  "height": "1",
+  "name": "Primerjava",
+  "label": "Primerjava",
+  "format": "{{msg.payload}}",
+  "layout": "col-center",
+  "className": "",
+  "style": false,
+  "font": "",
+  "fontSize": 16,
+  "color": "#000000",
+  "x": 740,
+  "y": 680,
+  "wires": []
+ },
+ {
+  "id": "5417791bf4c6c6e2",
+  "type": "function",
+  "z": "hems_tab",
+  "name": "Priprava za nadzorno ploščo",
+  "func": "// ===== Priprava podatkov za nadzorno ploščo (Node-RED Dashboard) =====\n// Vhod: hems/stanje/A in hems/stanje/B. Izhodi: 1 graf omrežja, 2 graf SOC, 3 graf stroška, 4 merilnik SOC A, 5 merilnik SOC B, 6 besedilo.\nconst s = msg.payload, h = msg.topic.endsWith('/A') ? 'A' : 'B';\nconst ime = h === 'A' ? 'A – pravila' : 'B – dvojček';\nconst last = flow.get('zadnje') || {}; last[h] = s; flow.set('zadnje', last);\nlet txt = null;\nif (last.A && last.B && last.A.t === last.B.t && last.A.dan === last.B.dan) {\n  const prih = last.A.strosek - last.B.strosek;\n  txt = { payload: 'Dan ' + s.dan + ' ob ' + s.ura + ': A ' + last.A.strosek.toFixed(2) + ' €, B ' + last.B.strosek.toFixed(2) + ' € (prihranek ' + prih.toFixed(2) + ' €) · krmilnik B: ' + last.B.krmilnik };\n}\nreturn [\n  { topic: ime, payload: Math.round((s.imp - s.exp) * 100) / 100 },\n  { topic: ime, payload: s.soc },\n  { topic: ime, payload: s.strosek },\n  h === 'A' ? { payload: s.soc } : null,\n  h === 'B' ? { payload: s.soc } : null,\n  txt\n];\n",
+  "outputs": 6,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 480,
+  "y": 560,
+  "wires": [
+   [
+    "e26fd7c8b4fd8eaf"
+   ],
+   [
+    "3a311ff8b8f78d17"
+   ],
+   [
+    "b9869bec82b6ab24"
+   ],
+   [
+    "32d7508fe69220cb"
+   ],
+   [
+    "7885444af42e4b30"
+   ],
+   [
+    "6b663ffb2a8267b2"
+   ]
+  ]
+ },
+ {
+  "id": "e5be77dddbf709d8",
+  "type": "mqtt in",
+  "z": "hems_tab",
+  "name": "hems/stanje/+",
+  "topic": "hems/stanje/+",
+  "qos": "0",
+  "datatype": "json",
+  "broker": "e3c9c373c82d6d5b",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
+  "x": 230,
+  "y": 560,
+  "wires": [
+   [
+    "5417791bf4c6c6e2"
+   ]
+  ]
+ },
+ {
+  "id": "25ea1682e16466c0",
+  "type": "comment",
+  "z": "hems_tab",
+  "name": "5 · Most do digitalnega dvojčka (WebSocket ws://localhost:1880/ws/hems)",
+  "info": "Brskalnik ne govori neposredno MQTT prek TCP, zato Node-RED sporočila posreduje prek WebSocketa v obe smeri.",
+  "x": 330,
+  "y": 740,
+  "wires": []
+ },
+ {
+  "id": "590e21a0936f0eae",
+  "type": "websocket out",
+  "z": "hems_tab",
+  "name": "k dvojčku",
+  "server": "04c03c247adedbd6",
+  "client": "",
+  "x": 760,
+  "y": 780,
+  "wires": []
+ },
+ {
+  "id": "b6b1c7ddd6e6cdb4",
+  "type": "function",
+  "z": "hems_tab",
+  "name": "MQTT → WebSocket",
+  "func": "// ===== Most MQTT → WebSocket (za digitalnega dvojčka v brskalniku) =====\n// Shrani zadnjo napoved, da jo lahko dvojček zahteva ob (ponovni) povezavi.\nif (msg.topic === 'hems/napoved') flow.set('zadnjaNapoved', msg.payload);\nreturn { payload: JSON.stringify({ topic: msg.topic, payload: msg.payload }) };\n",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 480,
+  "y": 780,
+  "wires": [
+   [
+    "590e21a0936f0eae"
+   ]
+  ]
+ },
+ {
+  "id": "b56155b12d4bc0a1",
+  "type": "mqtt in",
+  "z": "hems_tab",
+  "name": "hems/#",
+  "topic": "hems/#",
+  "qos": "0",
+  "datatype": "json",
+  "broker": "e3c9c373c82d6d5b",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
+  "x": 220,
+  "y": 780,
+  "wires": [
+   [
+    "b6b1c7ddd6e6cdb4"
+   ]
+  ]
+ },
+ {
+  "id": "1c7fb1b696f15084",
+  "type": "mqtt out",
+  "z": "hems_tab",
+  "name": "MQTT objava",
+  "topic": "",
+  "qos": "0",
+  "retain": "",
+  "respTopic": "",
+  "contentType": "",
+  "userProps": "",
+  "correl": "",
+  "expiry": "",
+  "broker": "e3c9c373c82d6d5b",
+  "x": 760,
+  "y": 840,
+  "wires": []
+ },
+ {
+  "id": "6c434f224de63656",
+  "type": "function",
+  "z": "hems_tab",
+  "name": "WebSocket → MQTT (ukazi)",
+  "func": "// ===== Most WebSocket → MQTT: ukazi dvojčka =====\n// Izhod 1: hems/ukaz v MQTT. Izhod 2: odgovor dvojčku (zadnja napoved) prek WebSocket.\nlet m; try { m = typeof msg.payload === 'string' ? JSON.parse(msg.payload) : msg.payload; } catch (e) { node.warn('Neveljaven JSON od dvojčka'); return null; }\nif (m && m.zahteva === 'napoved') {\n  const z = flow.get('zadnjaNapoved');\n  return [null, z ? { payload: JSON.stringify({ topic: 'hems/napoved', payload: z }), _session: msg._session } : null];\n}\nif (m && m.topic === 'hems/ukaz') return [{ topic: 'hems/ukaz', payload: m.payload }, null];\nreturn null;\n",
+  "outputs": 2,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 490,
+  "y": 840,
+  "wires": [
+   [
+    "1c7fb1b696f15084"
+   ],
+   [
+    "590e21a0936f0eae"
+   ]
+  ]
+ },
+ {
+  "id": "b2b94321737a305b",
+  "type": "websocket in",
+  "z": "hems_tab",
+  "name": "od dvojčka",
+  "server": "04c03c247adedbd6",
+  "client": "",
+  "x": 230,
+  "y": 840,
+  "wires": [
+   [
+    "6c434f224de63656"
+   ]
+  ]
+ },
+ {
+  "id": "5a34d1edaea4e328",
+  "type": "comment",
+  "z": "hems_tab",
+  "name": "6 · Nastavitve z nadzorne plošče",
+  "info": "",
+  "x": 200,
+  "y": 920,
+  "wires": []
+ },
+ {
+  "id": "d868dc68e8afae78",
+  "type": "function",
+  "z": "hems_tab",
+  "name": "Nastavitve",
+  "func": "// ===== Nastavitve z nadzorne plošče =====\nconst n = flow.get('nast') || { oblacnost: 30, hitrost: 4, pavza: false };\nn[msg.topic] = msg.payload;\nflow.set('nast', n);\nnode.status({ text: 'oblačnost ' + n.oblacnost + ' % · hitrost ' + n.hitrost + ' · ' + (n.pavza ? 'pavza' : 'teče') });\nreturn null;\n",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 500,
+  "y": 980,
+  "wires": [
+   []
+  ]
+ },
+ {
+  "id": "c2de69d8771eef8f",
+  "type": "ui_slider",
+  "z": "hems_tab",
+  "name": "Oblačnost (odstopanje od napovedi) [%]",
+  "label": "Oblačnost (odstopanje od napovedi) [%]",
+  "tooltip": "",
+  "group": "5952067045212686",
+  "order": 1,
+  "width": "6",
+  "height": "1",
+  "passthru": false,
+  "outs": "end",
+  "topic": "oblacnost",
+  "topicType": "str",
+  "min": 0,
+  "max": 80,
+  "step": 10,
+  "className": "",
+  "x": 230,
+  "y": 960,
+  "wires": [
+   [
+    "d868dc68e8afae78"
+   ]
+  ]
+ },
+ {
+  "id": "6c82526582ba9f33",
+  "type": "ui_slider",
+  "z": "hems_tab",
+  "name": "Trajanje koraka [× 0,25 s]",
+  "label": "Trajanje koraka [× 0,25 s]",
+  "tooltip": "",
+  "group": "5952067045212686",
+  "order": 2,
+  "width": "6",
+  "height": "1",
+  "passthru": false,
+  "outs": "end",
+  "topic": "hitrost",
+  "topicType": "str",
+  "min": 1,
+  "max": 8,
+  "step": 1,
+  "className": "",
+  "x": 230,
+  "y": 1000,
+  "wires": [
+   [
+    "d868dc68e8afae78"
+   ]
+  ]
+ },
+ {
+  "id": "94a8986abd202f03",
+  "type": "ui_switch",
+  "z": "hems_tab",
+  "name": "Pavza",
+  "label": "Pavza",
+  "tooltip": "",
+  "group": "5952067045212686",
+  "order": 3,
+  "width": "3",
+  "height": "1",
+  "passthru": false,
+  "decouple": "false",
+  "topic": "pavza",
+  "topicType": "str",
+  "style": "",
+  "onvalue": "true",
+  "onvalueType": "bool",
+  "onicon": "",
+  "oncolor": "",
+  "offvalue": "false",
+  "offvalueType": "bool",
+  "officon": "",
+  "offcolor": "",
+  "animate": false,
+  "className": "",
+  "x": 200,
+  "y": 1040,
+  "wires": [
+   [
+    "d868dc68e8afae78"
+   ]
+  ]
+ },
+ {
+  "id": "7ce8c5a29cf9819b",
+  "type": "ui_button",
+  "z": "hems_tab",
+  "name": "Nov dan",
+  "group": "5952067045212686",
+  "order": 4,
+  "width": "3",
+  "height": "1",
+  "passthru": false,
+  "label": "Nov dan",
+  "tooltip": "Ponastavi uro in začne nov dan",
+  "color": "",
+  "bgcolor": "",
+  "className": "",
+  "icon": "",
+  "payload": "",
+  "payloadType": "str",
+  "topic": "ponastavi",
+  "topicType": "str",
+  "x": 200,
+  "y": 1080,
+  "wires": [
+   [
+    "50f3fca4c6134bd0"
+   ]
+  ]
+ },
+ {
+  "id": "b1da4861a4edf561",
+  "type": "debug",
+  "z": "hems_tab",
+  "name": "vsa sporočila hems/#",
+  "active": false,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "true",
+  "targetType": "full",
+  "statusVal": "",
+  "statusType": "auto",
+  "x": 480,
+  "y": 1140,
+  "wires": []
+ },
+ {
+  "id": "29ab55bfc4c71c86",
+  "type": "mqtt in",
+  "z": "hems_tab",
+  "name": "hems/#",
+  "topic": "hems/#",
+  "qos": "0",
+  "datatype": "json",
+  "broker": "e3c9c373c82d6d5b",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
+  "x": 220,
+  "y": 1140,
+  "wires": [
+   [
+    "b1da4861a4edf561"
+   ]
+  ]
+ }
+]
