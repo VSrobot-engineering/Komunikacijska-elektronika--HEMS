@@ -839,6 +839,88 @@
   ]
  },
  {
+  "id": "4d3a21d8c684c09c",
+  "type": "comment",
+  "z": "hems_tab",
+  "name": "7 · Digitalni dvojček na http://localhost:1880/hems",
+  "info": "Prenese hems_v3.html z GitHub Pages in ga postreže z istega strežnika kot WebSocket. Brskalniki namreč pogosto blokirajo povezavo s strani https na ws://localhost.",
+  "x": 290,
+  "y": 1200,
+  "wires": []
+ },
+ {
+  "id": "05d7a86448639eac",
+  "type": "http response",
+  "z": "hems_tab",
+  "name": "",
+  "statusCode": "",
+  "headers": {},
+  "x": 820,
+  "y": 1240,
+  "wires": []
+ },
+ {
+  "id": "2e824528af03a413",
+  "type": "function",
+  "z": "hems_tab",
+  "name": "glava HTML",
+  "func": "msg.headers = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' };\nif (msg.statusCode !== 200) msg.payload = 'Ne morem prenesti prototipa (status ' + msg.statusCode + '). Odprite hems_v3.html lokalno.';\nmsg.statusCode = 200;\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 640,
+  "y": 1240,
+  "wires": [
+   [
+    "05d7a86448639eac"
+   ]
+  ]
+ },
+ {
+  "id": "155c95c75e7b314e",
+  "type": "http request",
+  "z": "hems_tab",
+  "name": "prenesi hems_v3.html",
+  "method": "GET",
+  "ret": "txt",
+  "paytoqs": "ignore",
+  "url": "https://vsrobot-engineering.github.io/Komunikacijska-elektronika--HEMS/hems_v3.html",
+  "tls": "",
+  "persist": false,
+  "proxy": "",
+  "insecureHTTPParser": false,
+  "authType": "",
+  "senderr": false,
+  "headers": [],
+  "x": 430,
+  "y": 1240,
+  "wires": [
+   [
+    "2e824528af03a413"
+   ]
+  ]
+ },
+ {
+  "id": "750d14533a4c122e",
+  "type": "http in",
+  "z": "hems_tab",
+  "name": "GET /hems (dvojček)",
+  "url": "/hems",
+  "method": "get",
+  "upload": false,
+  "swaggerDoc": "",
+  "x": 200,
+  "y": 1240,
+  "wires": [
+   [
+    "155c95c75e7b314e"
+   ]
+  ]
+ },
+ {
   "id": "b1da4861a4edf561",
   "type": "debug",
   "z": "hems_tab",

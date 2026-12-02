@@ -94,6 +94,12 @@ add({'id': nid('sw_pavza'), 'type': 'ui_switch', 'z': TAB, 'name': 'Pavza', 'lab
      'officon': '', 'offcolor': '', 'animate': False, 'className': '', 'x': 200, 'y': 1040, 'wires': [[NST]]})
 add({'id': nid('bt_reset'), 'type': 'ui_button', 'z': TAB, 'name': 'Nov dan', 'group': G['nastavitve'], 'order': 4, 'width': '3', 'height': '1', 'passthru': False, 'label': 'Nov dan',
      'tooltip': 'Ponastavi uro in začne nov dan', 'color': '', 'bgcolor': '', 'className': '', 'icon': '', 'payload': '', 'payloadType': 'str', 'topic': 'ponastavi', 'topicType': 'str', 'x': 200, 'y': 1080, 'wires': [[URA]]})
+# --- vrstica 7: Node-RED streže digitalnega dvojčka (ista izvornost → WebSocket ni blokiran) ---
+comment('c7', '7 · Digitalni dvojček na http://localhost:1880/hems', 'Prenese hems_v3.html z GitHub Pages in ga postreže z istega strežnika kot WebSocket. Brskalniki namreč pogosto blokirajo povezavo s strani https na ws://localhost.', 290, 1200)
+DVO = add({'id': nid('dv_out'), 'type': 'http response', 'z': TAB, 'name': '', 'statusCode': '', 'headers': {}, 'x': 820, 'y': 1240, 'wires': []})
+DVF = fn('dv_fn', 'glava HTML', "msg.headers = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' };\nif (msg.statusCode !== 200) msg.payload = 'Ne morem prenesti prototipa (status ' + msg.statusCode + '). Odprite hems_v3.html lokalno.';\nmsg.statusCode = 200;\nreturn msg;", 640, 1240, 1, [[DVO]])
+DVG = add({'id': nid('dv_get'), 'type': 'http request', 'z': TAB, 'name': 'prenesi hems_v3.html', 'method': 'GET', 'ret': 'txt', 'paytoqs': 'ignore', 'url': 'https://vsrobot-engineering.github.io/Komunikacijska-elektronika--HEMS/hems_v3.html', 'tls': '', 'persist': False, 'proxy': '', 'insecureHTTPParser': False, 'authType': '', 'senderr': False, 'headers': [], 'x': 430, 'y': 1240, 'wires': [[DVF]]})
+add({'id': nid('dv_in'), 'type': 'http in', 'z': TAB, 'name': 'GET /hems (dvojček)', 'url': '/hems', 'method': 'get', 'upload': False, 'swaggerDoc': '', 'x': 200, 'y': 1240, 'wires': [[DVG]]})
 add({'id': nid('dbg'), 'type': 'debug', 'z': TAB, 'name': 'vsa sporočila hems/#', 'active': False, 'tosidebar': True, 'console': False, 'tostatus': False, 'complete': 'true', 'targetType': 'full',
      'statusVal': '', 'statusType': 'auto', 'x': 480, 'y': 1140, 'wires': []})
 mqtt_in('mqi4', 'hems/#', [nid('dbg')], 220, 1140)

@@ -2700,6 +2700,10 @@ window.NR_BODIES = {"knjiznica": "// ===== Knjižnica HEMS za Node-RED (pomožne
     $('twGo').addEventListener('click', () => { if (TW.run) twinStop(); else twinStart(); });
     $('twSrc').addEventListener('change', () => { const ws = $('twSrc').value === 'ws'; $('twUrlL').style.display = ws ? '' : 'none'; $('twDemoCtl').style.display = ws ? 'none' : ''; if (TW.run) twinStop(); });
     $('twUrlL').style.display = 'none';
+    if (location.protocol === 'http:' && location.pathname.replace(/\/$/, '').endsWith('/hems')) { // stran streže Node-RED → poveži se nanj
+      $('twUrl').value = 'ws://' + location.host + location.pathname.replace(/\/?hems\/?$/, '') + '/ws/hems';
+      $('twSrc').value = 'ws'; $('twUrlL').style.display = ''; $('twDemoCtl').style.display = 'none';
+    }
     $('twObl').addEventListener('input', (e) => { $('twOblV').textContent = e.target.value + ' %'; if (TW.sim) TW.sim.setNast('oblacnost', +e.target.value); });
     $('twHit').addEventListener('change', (e) => { if (TW.sim) TW.sim.setNast('hitrost', +e.target.value); });
   }
