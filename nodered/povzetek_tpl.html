@@ -1,0 +1,11 @@
+<style>
+  .hp { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .hp th, .hp td { padding: 3px 6px; border-bottom: 1px solid #e3e1dc; text-align: right; white-space: nowrap; }
+  .hp th:first-child, .hp td:first-child { text-align: left; }
+  .hp th { color: #666; font-weight: 600; }
+</style>
+<table class="hp" ng-if="msg.payload && msg.payload.length">
+  <tr><th>Dan</th><th>Oblačnost</th><th>A</th><th>B</th><th>Prihranek</th><th>Uvoz A / B</th></tr>
+  <tr ng-repeat="r in msg.payload"><td>{{r.dan}}</td><td>{{r.obl}}</td><td>{{r.A}}</td><td>{{r.B}}</td><td><b>{{r.prih}}</b></td><td>{{r.imp}}</td></tr>
+</table>
+<div ng-if="!msg.payload || !msg.payload.length" style="color:#777">Prva vrstica se pojavi ob koncu prvega dneva.</div>

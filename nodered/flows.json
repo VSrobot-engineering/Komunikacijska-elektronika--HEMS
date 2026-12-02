@@ -83,6 +83,28 @@
   "className": ""
  },
  {
+  "id": "9e23ede7fc202fc7",
+  "type": "ui_group",
+  "name": "Urnik porabnikov in tarifa (današnji dan)",
+  "tab": "e0d9d8bfc6338417",
+  "order": 4,
+  "disp": true,
+  "width": "16",
+  "collapse": false,
+  "className": ""
+ },
+ {
+  "id": "8d38cdf600de36f2",
+  "type": "ui_group",
+  "name": "Dnevni povzetek",
+  "tab": "e0d9d8bfc6338417",
+  "order": 5,
+  "disp": true,
+  "width": "8",
+  "collapse": false,
+  "className": ""
+ },
+ {
   "id": "a9f7e97965d6cf79",
   "type": "comment",
   "z": "hems_tab",
@@ -580,6 +602,183 @@
   ]
  },
  {
+  "id": "f88841e3af0b62c5",
+  "type": "ui_template",
+  "z": "hems_tab",
+  "group": "9e23ede7fc202fc7",
+  "name": "Časovni trak",
+  "order": 2,
+  "width": "16",
+  "height": "9",
+  "format": "<style>\n  .hu { font-size: 12px; width: 100%; }\n  .hu .r { display: flex; align-items: center; height: 15px; margin: 1px 0; }\n  .hu .r.sep { margin-top: 5px; }\n  .hu .l { width: 150px; flex: none; white-space: nowrap; overflow: hidden; }\n  .hu .s { flex: 1; display: flex; height: 12px; background: #f4f4f2; }\n  .hu .c { flex: 1; }\n  .hu .ax { display: flex; margin-left: 150px; justify-content: space-between; color: #777; font-size: 11px; }\n  .hu .leg span { display: inline-block; width: 10px; height: 10px; margin: 0 4px 0 12px; vertical-align: middle; }\n</style>\n<div class=\"hu\" ng-if=\"msg.payload\">\n  <div class=\"r\"><div class=\"l\"><b>Tarifa</b></div>\n    <div class=\"s\"><div class=\"c\" ng-repeat=\"v in msg.payload.tar track by $index\" ng-style=\"{'background': v ? '#8a8781' : '#d9d7d1', 'opacity': $index <= msg.payload.t ? 1 : 0.45}\"></div></div></div>\n  <div class=\"r\" ng-repeat=\"r in msg.payload.rows\" ng-class=\"{sep: r.h === 'A'}\"><div class=\"l\">{{r.ime}}</div>\n    <div class=\"s\"><div class=\"c\" ng-repeat=\"v in r.v track by $index\"\n      ng-style=\"{'background': r.bat ? (v > 0 ? '#1baf7a' : (v < 0 ? '#eda100' : 'transparent')) : (v ? (r.h === 'A' ? '#2a78d6' : '#eb6834') : 'transparent'), 'border-right': $index === msg.payload.t ? '2px solid #333' : '0'}\"></div></div></div>\n  <div class=\"ax\"><span>00</span><span>03</span><span>06</span><span>09</span><span>12</span><span>15</span><span>18</span><span>21</span><span>24</span></div>\n  <div class=\"leg\" style=\"margin-top:6px\">\n    <span style=\"background:#8a8781\"></span>VT (višja tarifa)<span style=\"background:#d9d7d1\"></span>MT\n    <span style=\"background:#2a78d6\"></span>hiša A – pravila<span style=\"background:#eb6834\"></span>hiša B – dvojček\n    <span style=\"background:#1baf7a\"></span>baterija polni<span style=\"background:#eda100\"></span>baterija prazni\n  </div>\n</div>\n<div ng-if=\"!msg.payload\" style=\"color:#777\">Čakam na prvi korak …</div>\n",
+  "storeOutMessages": true,
+  "fwdInMessages": false,
+  "resendOnRefresh": true,
+  "templateScope": "local",
+  "className": "",
+  "x": 760,
+  "y": 1320,
+  "wires": [
+   []
+  ]
+ },
+ {
+  "id": "a26ea030a66235a7",
+  "type": "ui_text",
+  "z": "hems_tab",
+  "group": "9e23ede7fc202fc7",
+  "order": 1,
+  "width": "16",
+  "height": "1",
+  "name": "Trenutna tarifa",
+  "label": "Trenutna tarifa",
+  "format": "{{msg.payload}}",
+  "layout": "col-center",
+  "className": "",
+  "style": false,
+  "font": "",
+  "fontSize": 16,
+  "color": "#000000",
+  "x": 760,
+  "y": 1360,
+  "wires": []
+ },
+ {
+  "id": "d09653ee67d6b333",
+  "type": "function",
+  "z": "hems_tab",
+  "name": "Urnik porabnikov in tarifa",
+  "func": "// ===== Urnik porabnikov in tarifa (za ui_template) =====\n// Vhod: hems/stanje/A in hems/stanje/B. Izhod 1: podatki za časovni trak, izhod 2: besedilo trenutne tarife.\n// Vsak stolpec traku je en korak (15 min); obarvan, ko porabnik v tisti hiši deluje.\nconst s = msg.payload, h = msg.topic.endsWith('/A') ? 'A' : 'B';\nconst dan = flow.get('dan');\nconst N = (dan && dan.N) || 96;\nconst LOADS = [['ev', 'Polnjenje EV'], ['wash', 'Pralni stroj'], ['dish', 'Pomivalni stroj'], ['boiler', 'El. bojler'], ['hp', 'Toplotna črpalka']];\nlet U = context.get('U');\nif (!U || U.dan !== s.dan) { // nov dan → prazni trakovi\n  U = { dan: s.dan, t: 0, A: {}, B: {}, tar: new Array(N).fill(0) };\n  ['A', 'B'].forEach((x) => { LOADS.forEach(([k]) => { U[x][k] = new Array(N).fill(0); }); U[x].bat = new Array(N).fill(0); });\n  if (dan && dan.dan === s.dan) { // tarifa iz napovedi cen: 1 = višja (VT), 0 = nižja (MT)\n    const mn = Math.min(...dan.buy), mx = Math.max(...dan.buy);\n    U.tar = dan.buy.map((b) => (mx - mn > 1e-6 && b > (mn + mx) / 2 ? 1 : 0));\n  }\n}\nLOADS.forEach(([k]) => { U[h][k][s.t] = s.P && s.P[k] > 1e-3 ? 1 : 0; });\nU[h].bat[s.t] = s.ch > 1e-3 ? 1 : s.dis > 1e-3 ? -1 : 0;\nU.t = Math.max(U.t, s.t);\ncontext.set('U', U);\nconst rows = [];\nLOADS.forEach(([k, ime]) => { rows.push({ ime: ime + ' · A', h: 'A', v: U.A[k] }); rows.push({ ime: ime + ' · B', h: 'B', v: U.B[k] }); });\nrows.push({ ime: 'Baterija · A', h: 'A', bat: true, v: U.A.bat }); rows.push({ ime: 'Baterija · B', h: 'B', bat: true, v: U.B.bat });\nlet tarTxt = null;\nif (h === 'B' && dan && dan.dan === s.dan) {\n  const b = dan.buy[s.t], vt = U.tar[s.t] === 1;\n  tarTxt = { payload: (vt ? 'VT – višja tarifa' : 'MT – nižja tarifa') + ' · ' + b.toFixed(3).replace('.', ',') + ' €/kWh' };\n}\nreturn [{ payload: { rows, tar: U.tar, t: U.t, N } }, tarTxt];\n",
+  "outputs": 2,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 480,
+  "y": 1340,
+  "wires": [
+   [
+    "f88841e3af0b62c5"
+   ],
+   [
+    "a26ea030a66235a7"
+   ]
+  ]
+ },
+ {
+  "id": "25e8a56c0e88e043",
+  "type": "ui_template",
+  "z": "hems_tab",
+  "group": "8d38cdf600de36f2",
+  "name": "Tabela dni",
+  "order": 3,
+  "width": "8",
+  "height": "5",
+  "format": "<style>\n  .hp { width: 100%; border-collapse: collapse; font-size: 12.5px; }\n  .hp th, .hp td { padding: 3px 6px; border-bottom: 1px solid #e3e1dc; text-align: right; white-space: nowrap; }\n  .hp th:first-child, .hp td:first-child { text-align: left; }\n  .hp th { color: #666; font-weight: 600; }\n</style>\n<table class=\"hp\" ng-if=\"msg.payload && msg.payload.length\">\n  <tr><th>Dan</th><th>Oblačnost</th><th>A</th><th>B</th><th>Prihranek</th><th>Uvoz A / B</th></tr>\n  <tr ng-repeat=\"r in msg.payload\"><td>{{r.dan}}</td><td>{{r.obl}}</td><td>{{r.A}}</td><td>{{r.B}}</td><td><b>{{r.prih}}</b></td><td>{{r.imp}}</td></tr>\n</table>\n<div ng-if=\"!msg.payload || !msg.payload.length\" style=\"color:#777\">Prva vrstica se pojavi ob koncu prvega dneva.</div>\n",
+  "storeOutMessages": true,
+  "fwdInMessages": false,
+  "resendOnRefresh": true,
+  "templateScope": "local",
+  "className": "",
+  "x": 760,
+  "y": 1420,
+  "wires": [
+   []
+  ]
+ },
+ {
+  "id": "a8dd1102f025108d",
+  "type": "ui_chart",
+  "z": "hems_tab",
+  "name": "Strošek po dnevih",
+  "group": "8d38cdf600de36f2",
+  "order": 2,
+  "width": "8",
+  "height": "4",
+  "label": "Strošek po dnevih [€]",
+  "chartType": "bar",
+  "legend": "true",
+  "xformat": "HH:mm:ss",
+  "interpolate": "linear",
+  "nodata": "prvi dan še teče …",
+  "dot": false,
+  "ymin": "",
+  "ymax": "",
+  "removeOlder": 1,
+  "removeOlderPoints": "",
+  "removeOlderUnit": "3600",
+  "cutout": 0,
+  "useOneColor": false,
+  "useUTC": false,
+  "colors": [
+   "#2a78d6",
+   "#eb6834",
+   "#ff7f0e",
+   "#2ca02c",
+   "#98df8a",
+   "#d62728",
+   "#ff9896",
+   "#9467bd",
+   "#c5b0d5"
+  ],
+  "outputs": 1,
+  "useDifferentColor": false,
+  "className": "",
+  "x": 760,
+  "y": 1460,
+  "wires": [
+   []
+  ]
+ },
+ {
+  "id": "987adb48df649d6b",
+  "type": "ui_text",
+  "z": "hems_tab",
+  "group": "8d38cdf600de36f2",
+  "order": 1,
+  "width": "8",
+  "height": "1",
+  "name": "Skupni prihranek B",
+  "label": "Skupni prihranek B",
+  "format": "{{msg.payload}}",
+  "layout": "col-center",
+  "className": "",
+  "style": false,
+  "font": "",
+  "fontSize": 16,
+  "color": "#000000",
+  "x": 760,
+  "y": 1500,
+  "wires": []
+ },
+ {
+  "id": "4a870eef43cd9ccf",
+  "type": "function",
+  "z": "hems_tab",
+  "name": "Dnevni povzetek",
+  "func": "// ===== Dnevni povzetek: strošek A in B po dnevih =====\n// Vhod: hems/stanje/A in hems/stanje/B. Ob koncu dneva (zadnji korak obeh hiš) doda vrstico.\n// Izhod 1: tabela (ui_template), izhod 2: stolpčni graf (ui_chart), izhod 3: skupni prihranek (ui_text).\nconst s = msg.payload, h = msg.topic.endsWith('/A') ? 'A' : 'B';\nconst dan = flow.get('dan');\nconst N = (dan && dan.N) || 96;\nif (s.t === 0) { const o = context.get('obl') || {}; o[s.dan] = (flow.get('nast') || {}).oblacnost; context.set('obl', o); }\nif (s.t !== N - 1) return null;\nconst kon = context.get('konec') || {};\nkon[s.dan] = kon[s.dan] || {};\nkon[s.dan][h] = s;\ncontext.set('konec', kon);\nif (!kon[s.dan].A || !kon[s.dan].B) return null;\nconst A = kon[s.dan].A, B = kon[s.dan].B;\ndelete kon[s.dan]; context.set('konec', kon);\nconst Z = context.get('zgodovina') || [];\nconst obl = (context.get('obl') || {})[s.dan];\nZ.push({ dan: s.dan, A: A.strosek, B: B.strosek, prih: A.strosek - B.strosek, obl: obl === undefined ? '–' : obl + ' %', impA: A.Eimp, impB: B.Eimp, krm: B.krmilnik });\nwhile (Z.length > 14) Z.shift();\ncontext.set('zgodovina', Z);\nconst skupaj = Z.reduce((x, r) => x + r.prih, 0);\nconst f2 = (x) => x.toFixed(2).replace('.', ',');\nconst tabela = Z.slice().reverse().map((r) => ({ dan: r.dan, A: f2(r.A) + ' €', B: f2(r.B) + ' €', prih: f2(r.prih) + ' €', obl: r.obl, imp: f2(r.impA) + ' / ' + f2(r.impB) + ' kWh' }));\nconst graf = [{ series: ['A – pravila', 'B – dvojček'], data: [Z.map((r) => +r.A.toFixed(2)), Z.map((r) => +r.B.toFixed(2))], labels: Z.map((r) => 'Dan ' + r.dan) }];\nnode.status({ text: Z.length + ' dni · skupaj ' + f2(skupaj) + ' €' });\nreturn [{ payload: tabela }, { payload: graf }, { payload: f2(skupaj) + ' € v ' + Z.length + (Z.length === 1 ? ' dnevu' : ' dneh') + ' (povprečno ' + f2(skupaj / Z.length) + ' €/dan)' }];\n",
+  "outputs": 3,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 480,
+  "y": 1460,
+  "wires": [
+   [
+    "25e8a56c0e88e043"
+   ],
+   [
+    "a8dd1102f025108d"
+   ],
+   [
+    "987adb48df649d6b"
+   ]
+  ]
+ },
+ {
   "id": "e5be77dddbf709d8",
   "type": "mqtt in",
   "z": "hems_tab",
@@ -596,9 +795,21 @@
   "y": 560,
   "wires": [
    [
-    "5417791bf4c6c6e2"
+    "5417791bf4c6c6e2",
+    "d09653ee67d6b333",
+    "4a870eef43cd9ccf"
    ]
   ]
+ },
+ {
+  "id": "7cd1d2b54911b95b",
+  "type": "comment",
+  "z": "hems_tab",
+  "name": "8 · Urnik porabnikov, tarifa in dnevni povzetek",
+  "info": "Časovni trak pokaže, kdaj v hiši A in B delujejo porabniki in baterija glede na tarifo; povzetek zbira strošek obeh hiš po dnevih.",
+  "x": 260,
+  "y": 1290,
+  "wires": []
  },
  {
   "id": "25ea1682e16466c0",

@@ -19,7 +19,7 @@ def comment(name, text, info, x, y):
 
 BROKER, WSL = nid('broker'), nid('wslistener')
 UIBASE, UITAB = nid('uibase'), nid('uitab')
-G = {k: nid('grp_' + k) for k in ['stanje', 'omrezje', 'nastavitve']}
+G = {k: nid('grp_' + k) for k in ['stanje', 'omrezje', 'nastavitve', 'urnik', 'povzetek']}
 nodes.append({'id': TAB, 'type': 'tab', 'label': 'HEMS – digitalni dvojček', 'disabled': False,
               'info': 'Fizična hiša (simulirana) + hiša A s pravili + hiša B, ki jo vodi digitalni dvojček v brskalniku (prototip v3).\nMQTT teme: hems/napoved, hems/meritve, hems/ukaz, hems/stanje/A, hems/stanje/B.'})
 nodes.append({'id': BROKER, 'type': 'mqtt-broker', 'name': 'HEMS MQTT posrednik', 'broker': BROKER_HOST, 'port': BROKER_PORT, 'clientid': '', 'autoConnect': True,
@@ -28,7 +28,7 @@ nodes.append({'id': BROKER, 'type': 'mqtt-broker', 'name': 'HEMS MQTT posrednik'
               'willTopic': '', 'willQos': '0', 'willPayload': '', 'willMsg': {}, 'userProps': '', 'sessionExpiry': ''})
 nodes.append({'id': WSL, 'type': 'websocket-listener', 'path': '/ws/hems', 'wholemsg': 'false'})
 nodes.append({'id': UITAB, 'type': 'ui_tab', 'name': 'HEMS', 'icon': 'dashboard', 'order': 1, 'disabled': False, 'hidden': False})
-for i, (k, name, w) in enumerate([('stanje', 'Stanje hiš A in B', 6), ('omrezje', 'Omrežje, baterija in strošek', 12), ('nastavitve', 'Nastavitve simulacije', 6)]):
+for i, (k, name, w) in enumerate([('stanje', 'Stanje hiš A in B', 6), ('omrezje', 'Omrežje, baterija in strošek', 12), ('nastavitve', 'Nastavitve simulacije', 6), ('urnik', 'Urnik porabnikov in tarifa (današnji dan)', 16), ('povzetek', 'Dnevni povzetek', 8)]):
     nodes.append({'id': G[k], 'type': 'ui_group', 'name': name, 'tab': UITAB, 'order': i + 1, 'disp': True, 'width': str(w), 'collapse': False, 'className': ''})
 
 def mqtt_out(name, x, y):
@@ -75,7 +75,19 @@ GA, GB = gauge('ga', 'SOC hiša A', 2, 740, 600), gauge('gb', 'SOC hiša B', 3, 
 TX = text('t_prim', 'Strošek danes', 'stanje', 4, 740, 680)
 TK = text('t_krm', 'Krmilnik hiše B', 'stanje', 5, 740, 720)
 NAD = fn('nadzorna', 'Priprava za nadzorno ploščo', rd('nadzorna.js'), 480, 560, 7, [[CH1], [CH2], [CH3], [GA], [GB], [TX], [TK]])
-mqtt_in('mqi2', 'hems/stanje/+', [NAD], 230, 560)
+URT = add({'id': nid('urnik_tpl'), 'type': 'ui_template', 'z': TAB, 'group': G['urnik'], 'name': 'Časovni trak', 'order': 2, 'width': '16', 'height': '9', 'format': rd('urnik_tpl.html'),
+     'storeOutMessages': True, 'fwdInMessages': False, 'resendOnRefresh': True, 'templateScope': 'local', 'className': '', 'x': 760, 'y': 1320, 'wires': [[]]})
+UTT = text('t_tar', 'Trenutna tarifa', 'urnik', 1, 760, 1360, width='16')
+URN = fn('urnik', 'Urnik porabnikov in tarifa', rd('urnik.js'), 480, 1340, 2, [[URT], [UTT]])
+POT = add({'id': nid('pov_tpl'), 'type': 'ui_template', 'z': TAB, 'group': G['povzetek'], 'name': 'Tabela dni', 'order': 3, 'width': '8', 'height': '5', 'format': rd('povzetek_tpl.html'),
+     'storeOutMessages': True, 'fwdInMessages': False, 'resendOnRefresh': True, 'templateScope': 'local', 'className': '', 'x': 760, 'y': 1420, 'wires': [[]]})
+POC = add({'id': nid('pov_ch'), 'type': 'ui_chart', 'z': TAB, 'name': 'Strošek po dnevih', 'group': G['povzetek'], 'order': 2, 'width': '8', 'height': '4', 'label': 'Strošek po dnevih [€]', 'chartType': 'bar',
+     'legend': 'true', 'xformat': 'HH:mm:ss', 'interpolate': 'linear', 'nodata': 'prvi dan še teče …', 'dot': False, 'ymin': '', 'ymax': '', 'removeOlder': 1, 'removeOlderPoints': '', 'removeOlderUnit': '3600',
+     'cutout': 0, 'useOneColor': False, 'useUTC': False, 'colors': [COLA, COLB, '#ff7f0e', '#2ca02c', '#98df8a', '#d62728', '#ff9896', '#9467bd', '#c5b0d5'], 'outputs': 1, 'useDifferentColor': False, 'className': '', 'x': 760, 'y': 1460, 'wires': [[]]})
+POS = text('t_skupaj', 'Skupni prihranek B', 'povzetek', 1, 760, 1500, width='8')
+POV = fn('povzetek', 'Dnevni povzetek', rd('povzetek.js'), 480, 1460, 3, [[POT], [POC], [POS]])
+mqtt_in('mqi2', 'hems/stanje/+', [NAD, URN, POV], 230, 560)
+comment('c8', '8 · Urnik porabnikov, tarifa in dnevni povzetek', 'Časovni trak pokaže, kdaj v hiši A in B delujejo porabniki in baterija glede na tarifo; povzetek zbira strošek obeh hiš po dnevih.', 260, 1290)
 # --- vrstica 5: most do digitalnega dvojčka ---
 comment('c5', '5 · Most do digitalnega dvojčka (WebSocket ws://localhost:1880/ws/hems)', 'Brskalnik ne govori neposredno MQTT prek TCP, zato Node-RED sporočila posreduje prek WebSocketa v obe smeri.', 330, 740)
 WSO = add({'id': nid('wsout'), 'type': 'websocket out', 'z': TAB, 'name': 'k dvojčku', 'server': WSL, 'client': '', 'x': 760, 'y': 780, 'wires': []})
