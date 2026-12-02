@@ -507,8 +507,8 @@
   "order": 4,
   "width": "6",
   "height": "1",
-  "name": "Primerjava",
-  "label": "Primerjava",
+  "name": "Strošek danes",
+  "label": "Strošek danes",
   "format": "{{msg.payload}}",
   "layout": "col-center",
   "className": "",
@@ -521,12 +521,33 @@
   "wires": []
  },
  {
+  "id": "5ec2669fe8765045",
+  "type": "ui_text",
+  "z": "hems_tab",
+  "group": "7688c6085a25c8e4",
+  "order": 5,
+  "width": "6",
+  "height": "1",
+  "name": "Krmilnik hiše B",
+  "label": "Krmilnik hiše B",
+  "format": "{{msg.payload}}",
+  "layout": "col-center",
+  "className": "",
+  "style": false,
+  "font": "",
+  "fontSize": 16,
+  "color": "#000000",
+  "x": 740,
+  "y": 720,
+  "wires": []
+ },
+ {
   "id": "5417791bf4c6c6e2",
   "type": "function",
   "z": "hems_tab",
   "name": "Priprava za nadzorno ploščo",
-  "func": "// ===== Priprava podatkov za nadzorno ploščo (Node-RED Dashboard) =====\n// Vhod: hems/stanje/A in hems/stanje/B. Izhodi: 1 graf omrežja, 2 graf SOC, 3 graf stroška, 4 merilnik SOC A, 5 merilnik SOC B, 6 besedilo.\nconst s = msg.payload, h = msg.topic.endsWith('/A') ? 'A' : 'B';\nconst ime = h === 'A' ? 'A – pravila' : 'B – dvojček';\nconst last = flow.get('zadnje') || {}; last[h] = s; flow.set('zadnje', last);\nlet txt = null;\nif (last.A && last.B && last.A.t === last.B.t && last.A.dan === last.B.dan) {\n  const prih = last.A.strosek - last.B.strosek;\n  txt = { payload: 'Dan ' + s.dan + ' ob ' + s.ura + ': A ' + last.A.strosek.toFixed(2) + ' €, B ' + last.B.strosek.toFixed(2) + ' € (prihranek ' + prih.toFixed(2) + ' €) · krmilnik B: ' + last.B.krmilnik };\n}\nreturn [\n  { topic: ime, payload: Math.round((s.imp - s.exp) * 100) / 100 },\n  { topic: ime, payload: s.soc },\n  { topic: ime, payload: s.strosek },\n  h === 'A' ? { payload: s.soc } : null,\n  h === 'B' ? { payload: s.soc } : null,\n  txt\n];\n",
-  "outputs": 6,
+  "func": "// ===== Priprava podatkov za nadzorno ploščo (Node-RED Dashboard) =====\n// Vhod: hems/stanje/A in hems/stanje/B. Izhodi: 1 graf omrežja, 2 graf SOC, 3 graf stroška, 4 merilnik SOC A, 5 merilnik SOC B, 6 primerjava stroškov, 7 krmilnik hiše B.\nconst s = msg.payload, h = msg.topic.endsWith('/A') ? 'A' : 'B';\nconst ime = h === 'A' ? 'A – pravila' : 'B – dvojček';\nconst last = flow.get('zadnje') || {}; last[h] = s; flow.set('zadnje', last);\nconst eur = (x) => x.toFixed(2).replace('.', ',') + ' €';\nlet txt = null, kr = null;\nif (last.A && last.B && last.A.t === last.B.t && last.A.dan === last.B.dan) {\n  txt = { payload: 'A ' + eur(last.A.strosek) + ' · B ' + eur(last.B.strosek) + ' · prihranek ' + eur(last.A.strosek - last.B.strosek) };\n}\nif (h === 'B') kr = { payload: s.krmilnik };\nreturn [\n  { topic: ime, payload: Math.round((s.imp - s.exp) * 100) / 100 },\n  { topic: ime, payload: s.soc },\n  { topic: ime, payload: s.strosek },\n  h === 'A' ? { payload: s.soc } : null,\n  h === 'B' ? { payload: s.soc } : null,\n  txt,\n  kr\n];\n",
+  "outputs": 7,
   "timeout": 0,
   "noerr": 0,
   "initialize": "",
@@ -552,6 +573,9 @@
    ],
    [
     "6b663ffb2a8267b2"
+   ],
+   [
+    "5ec2669fe8765045"
    ]
   ]
  },
@@ -709,17 +733,54 @@
   "type": "function",
   "z": "hems_tab",
   "name": "Nastavitve",
-  "func": "// ===== Nastavitve z nadzorne plošče =====\nconst n = flow.get('nast') || { oblacnost: 30, hitrost: 4, pavza: false };\nn[msg.topic] = msg.payload;\nflow.set('nast', n);\nnode.status({ text: 'oblačnost ' + n.oblacnost + ' % · hitrost ' + n.hitrost + ' · ' + (n.pavza ? 'pavza' : 'teče') });\nreturn null;\n",
-  "outputs": 1,
+  "func": "// ===== Nastavitve z nadzorne plošče =====\n// Vhod: drsnika in stikalo (topic = ime nastavitve) ali »zacetek« ob zagonu.\n// Izhodi 1–3: trenutne vrednosti nazaj na drsnik oblačnosti, drsnik hitrosti in stikalo pavze (prikaz ob zagonu).\nconst n = flow.get('nast') || { oblacnost: 30, hitrost: 4, pavza: false };\nif (msg.topic !== 'zacetek') n[msg.topic] = msg.payload;\nflow.set('nast', n);\nnode.status({ text: 'oblačnost ' + n.oblacnost + ' % · hitrost ' + n.hitrost + ' · ' + (n.pavza ? 'pavza' : 'teče') });\nif (msg.topic === 'zacetek') return [{ payload: n.oblacnost }, { payload: n.hitrost }, { payload: n.pavza }];\nreturn null;\n",
+  "outputs": 3,
   "timeout": 0,
   "noerr": 0,
   "initialize": "",
   "finalize": "",
   "libs": [],
   "x": 500,
-  "y": 980,
+  "y": 1000,
   "wires": [
-   []
+   [
+    "c2de69d8771eef8f"
+   ],
+   [
+    "6c82526582ba9f33"
+   ],
+   [
+    "94a8986abd202f03"
+   ]
+  ]
+ },
+ {
+  "id": "71edd906dfc87113",
+  "type": "inject",
+  "z": "hems_tab",
+  "name": "ob zagonu",
+  "props": [
+   {
+    "p": "payload"
+   },
+   {
+    "p": "topic",
+    "vt": "str"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": true,
+  "onceDelay": "2",
+  "topic": "zacetek",
+  "payload": "",
+  "payloadType": "date",
+  "x": 230,
+  "y": 920,
+  "wires": [
+   [
+    "d868dc68e8afae78"
+   ]
   ]
  },
  {

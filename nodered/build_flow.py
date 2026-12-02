@@ -72,8 +72,9 @@ CH1 = chart('ch1', 'Moč na priključku (uvoz + / izvoz −) [kW]', '', '', 1, 7
 CH2 = chart('ch2', 'Napolnjenost baterije SOC [%]', '0', '100', 2, 760, 520, [COLA, COLB])
 CH3 = chart('ch3', 'Strošek od začetka dneva [€]', '', '', 3, 760, 560, [COLA, COLB])
 GA, GB = gauge('ga', 'SOC hiša A', 2, 740, 600), gauge('gb', 'SOC hiša B', 3, 740, 640)
-TX = text('t_prim', 'Primerjava', 'stanje', 4, 740, 680)
-NAD = fn('nadzorna', 'Priprava za nadzorno ploščo', rd('nadzorna.js'), 480, 560, 6, [[CH1], [CH2], [CH3], [GA], [GB], [TX]])
+TX = text('t_prim', 'Strošek danes', 'stanje', 4, 740, 680)
+TK = text('t_krm', 'Krmilnik hiše B', 'stanje', 5, 740, 720)
+NAD = fn('nadzorna', 'Priprava za nadzorno ploščo', rd('nadzorna.js'), 480, 560, 7, [[CH1], [CH2], [CH3], [GA], [GB], [TX], [TK]])
 mqtt_in('mqi2', 'hems/stanje/+', [NAD], 230, 560)
 # --- vrstica 5: most do digitalnega dvojčka ---
 comment('c5', '5 · Most do digitalnega dvojčka (WebSocket ws://localhost:1880/ws/hems)', 'Brskalnik ne govori neposredno MQTT prek TCP, zato Node-RED sporočila posreduje prek WebSocketa v obe smeri.', 330, 740)
@@ -85,7 +86,8 @@ MI = fn('most_iz_ws', 'WebSocket → MQTT (ukazi)', rd('most_iz_ws.js'), 490, 84
 add({'id': nid('wsin'), 'type': 'websocket in', 'z': TAB, 'name': 'od dvojčka', 'server': WSL, 'client': '', 'x': 230, 'y': 840, 'wires': [[MI]]})
 # --- vrstica 6: nastavitve ---
 comment('c6', '6 · Nastavitve z nadzorne plošče', '', 200, 920)
-NST = fn('nastavitve', 'Nastavitve', rd('nastavitve.js'), 500, 980, 1, [[]])
+NST = fn('nastavitve', 'Nastavitve', rd('nastavitve.js'), 500, 1000, 3, [[nid('sl_oblacnost')], [nid('sl_hitrost')], [nid('sw_pavza')]])
+add({'id': nid('zacetek'), 'type': 'inject', 'z': TAB, 'name': 'ob zagonu', 'props': [{'p': 'payload'}, {'p': 'topic', 'vt': 'str'}], 'repeat': '', 'crontab': '', 'once': True, 'onceDelay': '2', 'topic': 'zacetek', 'payload': '', 'payloadType': 'date', 'x': 230, 'y': 920, 'wires': [[NST]]})
 for i, (k, lab, mn, mx, st) in enumerate([('oblacnost', 'Oblačnost (odstopanje od napovedi) [%]', 0, 80, 10), ('hitrost', 'Trajanje koraka [× 0,25 s]', 1, 8, 1)]):
     add({'id': nid('sl_' + k), 'type': 'ui_slider', 'z': TAB, 'name': lab, 'label': lab, 'tooltip': '', 'group': G['nastavitve'], 'order': i + 1, 'width': '6', 'height': '1', 'passthru': False,
          'outs': 'end', 'topic': k, 'topicType': 'str', 'min': mn, 'max': mx, 'step': st, 'className': '', 'x': 230, 'y': 960 + 40 * i, 'wires': [[NST]]})
