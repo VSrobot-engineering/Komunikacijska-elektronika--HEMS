@@ -85,6 +85,7 @@ Druga možnost je vozlišče *debug* (»vsa sporočila hems/#«): v Node-RED ga 
 | »Flows stopped due to missing node types« | Namestite `node-red-dashboard` (točka 1). |
 | `[ui_base] / [ui_gauge] TypeError: Cannot read properties of undefined (reading 'value')` | Prva različica toka je vsebovala vozlišče `ui_base` z nepopolno temo, ki je pokvarila vse merilnike. Glejte točko 8. |
 | `Connection failed to broker: mqtt://localhost:1883` | Lokalni posrednik ne teče. Uporabite posrednik z vaj (`rlab.lucami.org`) ali zaženite Mosquitto. Posrednik `rlab` zahteva uporabniško ime in geslo, ki se ne izvozita: v vseh vozliščih MQTT na zavihku HEMS izberite obstoječo konfiguracijo »rlab« (z uporabnikom), nato izbrišite »HEMS MQTT posrednik«. |
+| Hiša B občasno kaže »pravila (ni ukaza)« | Ukaz dvojčka gre prek posrednika MQTT in včasih ne pride pred naslednjim korakom. Trajanje koraka nastavite na vsaj 2 (0,5 s), na oddaljenem posredniku raje 4 (1 s). |
 | Dvojček: »ni povezave – ali Node-RED teče?« | Preverite, da je tok nameščen (Deploy) in da je naslov `ws://localhost:1880/ws/hems`. |
 | Stran z GitHub Pages se ne poveže | Brskalnik s strani `https` ne dovoli povezave `ws://localhost`. Odprite http://localhost:1880/hems (točka 3). |
 | Knjižnica javi napako pri `global.set` | V `settings.js` mora biti privzeti kontekst v pomnilniku (`memory`), ker se shranjujejo funkcije. |

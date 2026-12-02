@@ -103,7 +103,7 @@ add({'id': nid('wsin'), 'type': 'websocket in', 'z': TAB, 'name': 'od dvojčka',
 comment('c6', '6 · Nastavitve z nadzorne plošče', '', 200, 920)
 NST = fn('nastavitve', 'Nastavitve', rd('nastavitve.js'), 500, 1000, 3, [[nid('sl_oblacnost')], [nid('sl_hitrost')], [nid('sw_pavza')]])
 add({'id': nid('zacetek'), 'type': 'inject', 'z': TAB, 'name': 'ob zagonu', 'props': [{'p': 'payload'}, {'p': 'topic', 'vt': 'str'}], 'repeat': '', 'crontab': '', 'once': True, 'onceDelay': '2', 'topic': 'zacetek', 'payload': '', 'payloadType': 'date', 'x': 230, 'y': 920, 'wires': [[NST]]})
-for i, (k, lab, mn, mx, st) in enumerate([('oblacnost', 'Oblačnost (odstopanje od napovedi) [%]', 0, 80, 10), ('hitrost', 'Trajanje koraka [× 0,25 s]', 1, 8, 1)]):
+for i, (k, lab, mn, mx, st) in enumerate([('oblacnost', 'Oblačnost (odstopanje od napovedi) [%]', 0, 80, 10), ('hitrost', 'Trajanje koraka [× 0,25 s]', 2, 8, 1)]):
     add({'id': nid('sl_' + k), 'type': 'ui_slider', 'z': TAB, 'name': lab, 'label': lab, 'tooltip': '', 'group': G['nastavitve'], 'order': i + 1, 'width': '6', 'height': '1', 'passthru': False,
          'outs': 'end', 'topic': k, 'topicType': 'str', 'min': mn, 'max': mx, 'step': st, 'className': '', 'x': 230, 'y': 960 + 40 * i, 'wires': [[NST]]})
 add({'id': nid('sw_pavza'), 'type': 'ui_switch', 'z': TAB, 'name': 'Pavza', 'label': 'Pavza', 'tooltip': '', 'group': G['nastavitve'], 'order': 3, 'width': '3', 'height': '1', 'passthru': False,
