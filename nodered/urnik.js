@@ -18,12 +18,27 @@ LOADS.forEach(([k]) => { U[h][k][s.t] = s.P && s.P[k] > 1e-3 ? 1 : 0; });
 U[h].bat[s.t] = s.ch > 1e-3 ? 1 : s.dis > 1e-3 ? -1 : 0;
 U.t = Math.max(U.t, s.t);
 context.set('U', U);
-const rows = [];
-LOADS.forEach(([k, ime]) => { rows.push({ ime: ime + ' · A', h: 'A', v: U.A[k] }); rows.push({ ime: ime + ' · B', h: 'B', v: U.B[k] }); });
-rows.push({ ime: 'Baterija · A', h: 'A', bat: true, v: U.A.bat }); rows.push({ ime: 'Baterija · B', h: 'B', bat: true, v: U.B.bat });
+// Vsako vrstico pretvorimo v en CSS-gradient (namesto 96 celic) – stran ostane odzivna.
+const trak = (v, barva) => {
+  const st = []; let i = 0;
+  while (i < N) {
+    let j = i; const c = barva(v[i], i);
+    while (j + 1 < N && barva(v[j + 1], j + 1) === c) j++;
+    st.push(c + ' ' + (100 * i / N).toFixed(3) + '%', c + ' ' + (100 * (j + 1) / N).toFixed(3) + '%');
+    i = j + 1;
+  }
+  return 'linear-gradient(to right, ' + st.join(', ') + ')';
+};
+const pr = (i) => i <= U.t; // korak je že minil
+const rows = [{ ime: 'Tarifa', b: true, g: trak(U.tar, (v, i) => (v ? (pr(i) ? '#8a8781' : '#c4c2bc') : (pr(i) ? '#d9d7d1' : '#ecebe7'))) }];
+LOADS.forEach(([k, ime]) => {
+  ['A', 'B'].forEach((x) => rows.push({ ime: ime + ' · ' + x, sep: x === 'A', g: trak(U[x][k], (v) => (v ? (x === 'A' ? '#2a78d6' : '#eb6834') : '#f4f4f2')) }));
+});
+['A', 'B'].forEach((x) => rows.push({ ime: 'Baterija · ' + x, sep: x === 'A', g: trak(U[x].bat, (v) => (v > 0 ? '#1baf7a' : v < 0 ? '#eda100' : '#f4f4f2')) }));
 let tarTxt = null;
 if (h === 'B' && dan && dan.dan === s.dan) {
   const b = dan.buy[s.t], vt = U.tar[s.t] === 1;
   tarTxt = { payload: (vt ? 'VT – višja tarifa' : 'MT – nižja tarifa') + ' · ' + b.toFixed(3).replace('.', ',') + ' €/kWh' };
 }
-return [{ payload: { rows, tar: U.tar, t: U.t, N } }, tarTxt];
+if (h !== 'B') return null; // osveži enkrat na korak
+return [{ payload: { rows, kazalec: (100 * (U.t + 1) / N).toFixed(2) + '%' } }, tarTxt];
