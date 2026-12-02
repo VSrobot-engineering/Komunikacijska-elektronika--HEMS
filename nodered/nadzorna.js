@@ -11,7 +11,9 @@ if (h === 'B') kr = { payload: s.krmilnik };
 // Grafe pošljemo šele, ko sta za korak na voljo obe hiši, vedno najprej A in nato B:
 // Dashboard barve dodeli po vrstnem redu serij, tako je A vedno modra in B oranžna.
 const par = last.A && last.B && last.A.t === last.B.t && last.A.dan === last.B.dan;
-const dvojno = (f) => (par && h === 'B' ? [{ topic: 'A – pravila', payload: f(last.A) }, { topic: 'B – dvojček', payload: f(last.B) }] : null);
+const prvic = par && h === 'B' && !context.get('zacetek'); // po (ponovnem) zagonu najprej počisti grafe, da se serije uredijo A, B
+if (prvic) context.set('zacetek', true);
+const dvojno = (f) => (par && h === 'B' ? (prvic ? [{ payload: [] }] : []).concat([{ topic: 'A – pravila', payload: f(last.A) }, { topic: 'B – dvojček', payload: f(last.B) }]) : null);
 return [
   dvojno((x) => Math.round((x.imp - x.exp) * 100) / 100),
   dvojno((x) => x.soc),
