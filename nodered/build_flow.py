@@ -38,11 +38,11 @@ def mqtt_out(name, x, y):
 def mqtt_in(name, topic, wires, x, y):
     topic = PREFIX + topic
     return add({'id': nid(name), 'type': 'mqtt in', 'z': TAB, 'name': topic, 'topic': topic, 'qos': '0', 'datatype': 'json', 'broker': BROKER, 'nl': False, 'rap': True, 'rh': 0, 'inputs': 0, 'x': x, 'y': y, 'wires': [wires]})
-# Grafi hranijo zadnje 3 minute; omejitev števila točk (96) je grafe praznila.
+# Os x je simulirani čas (msg.timestamp); graf hrani en dan. Omejitev števila točk (96) je grafe praznila.
 def chart(name, label, ymin, ymax, order, x, y, colors):
     return add({'id': nid(name), 'type': 'ui_chart', 'z': TAB, 'name': label, 'group': G['omrezje'], 'order': order, 'width': '12', 'height': '4', 'label': label, 'chartType': 'line',
-                'legend': 'true', 'xformat': 'HH:mm:ss', 'interpolate': 'step', 'nodata': 'čakam na podatke …', 'dot': False, 'ymin': ymin, 'ymax': ymax, 'removeOlder': '3', 'removeOlderPoints': '',
-                'removeOlderUnit': '60', 'cutout': 0, 'useOneColor': False, 'useUTC': False, 'colors': colors + ['#ff7f0e', '#2ca02c', '#98df8a', '#d62728', '#ff9896', '#9467bd', '#c5b0d5'][: 9 - len(colors)],
+                'legend': 'true', 'xformat': 'HH:mm', 'interpolate': 'step', 'nodata': 'čakam na podatke …', 'dot': False, 'ymin': ymin, 'ymax': ymax, 'removeOlder': '1', 'removeOlderPoints': '',
+                'removeOlderUnit': '86400', 'cutout': 0, 'useOneColor': False, 'useUTC': False, 'colors': colors + ['#ff7f0e', '#2ca02c', '#98df8a', '#d62728', '#ff9896', '#9467bd', '#c5b0d5'][: 9 - len(colors)],
                 'outputs': 1, 'useDifferentColor': False, 'className': '', 'x': x, 'y': y, 'wires': [[]]})
 def gauge(name, label, order, x, y):
     return add({'id': nid(name), 'type': 'ui_gauge', 'z': TAB, 'name': label, 'group': G['stanje'], 'order': order, 'width': '3', 'height': '3', 'gtype': 'gage', 'title': label, 'label': '%',

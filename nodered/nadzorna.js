@@ -11,9 +11,13 @@ if (h === 'B') kr = { payload: s.krmilnik };
 // Grafe pošljemo šele, ko sta za korak na voljo obe hiši, vedno najprej A in nato B:
 // Dashboard barve dodeli po vrstnem redu serij, tako je A vedno modra in B oranžna.
 const par = last.A && last.B && last.A.t === last.B.t && last.A.dan === last.B.dan;
-const prvic = par && h === 'B' && !context.get('zacetek'); // po (ponovnem) zagonu najprej počisti grafe, da se serije uredijo A, B
-if (prvic) context.set('zacetek', true);
-const dvojno = (f) => (par && h === 'B' ? (prvic ? [{ payload: [] }] : []).concat([{ topic: 'A – pravila', payload: f(last.A) }, { topic: 'B – dvojček', payload: f(last.B) }]) : null);
+// Časovna os = simulirani čas: točka dobi msg.timestamp »danes ob simulirani uri« (korak t × 15 min).
+// Ob začetku vsakega simuliranega dneva (in po zagonu) grafe počistimo, da os teče od 00.00 do 24.00.
+const nov = par && h === 'B' && context.get('danGraf') !== s.dan;
+if (nov) context.set('danGraf', s.dan);
+const polnoc = new Date(); polnoc.setHours(0, 0, 0, 0);
+const ts = polnoc.getTime() + Math.round(s.t * ((flow.get('dan') || {}).dt || 0.25) * 3600e3);
+const dvojno = (f) => (par && h === 'B' ? (nov ? [{ payload: [] }] : []).concat([{ topic: 'A – pravila', payload: f(last.A), timestamp: ts }, { topic: 'B – dvojček', payload: f(last.B), timestamp: ts }]) : null);
 return [
   dvojno((x) => Math.round((x.imp - x.exp) * 100) / 100),
   dvojno((x) => x.soc),
