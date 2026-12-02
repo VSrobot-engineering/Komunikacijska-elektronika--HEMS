@@ -29,8 +29,7 @@ const trak = (v, barva) => {
   }
   return 'linear-gradient(to right, ' + st.join(', ') + ')';
 };
-const pr = (i) => i <= U.t; // korak je že minil
-const rows = [{ ime: 'Tarifa', b: true, g: trak(U.tar, (v, i) => (v ? (pr(i) ? '#8a8781' : '#c4c2bc') : (pr(i) ? '#d9d7d1' : '#ecebe7'))) }];
+const rows = [{ ime: 'Tarifa', b: true, g: trak(U.tar, (v) => (v ? '#8a8781' : '#d9d7d1')) }]; // tarifa je znana vnaprej
 LOADS.forEach(([k, ime]) => {
   ['A', 'B'].forEach((x) => rows.push({ ime: ime + ' · ' + x, sep: x === 'A', g: trak(U[x][k], (v) => (v ? (x === 'A' ? '#2a78d6' : '#eb6834') : '#f4f4f2')) }));
 });
