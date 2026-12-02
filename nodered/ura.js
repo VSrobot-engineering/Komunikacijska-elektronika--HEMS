@@ -15,10 +15,10 @@ if (!dan || s.t >= dan.N) {
   s.dan++; s.t = 0;
   dan = NR.novDan(s.dan, nast);
   flow.set('dan', dan);
-  out.push({ topic: 'hems/napoved', retain: true, payload: { dan: dan.dan, N: dan.N, dt: dan.dt, p: dan.p, pvFc: dan.pvFc, baseFc: dan.baseFc, buy: dan.buy, sell: dan.sell } });
+  out.push({ topic: NR.T('hems/napoved'), retain: true, payload: { dan: dan.dan, N: dan.N, dt: dan.dt, p: dan.p, pvFc: dan.pvFc, baseFc: dan.baseFc, buy: dan.buy, sell: dan.sell } });
 }
 const t = s.t, ura = t * dan.dt;
 const hh = String(Math.floor(ura)).padStart(2, '0') + '.' + String(Math.round((ura % 1) * 60)).padStart(2, '0');
-out.push({ topic: 'hems/meritve', payload: { dan: dan.dan, t, ura: hh, dt: dan.dt, pv: dan.pvAct[t], base: dan.baseAct[t], buy: dan.buy[t], sell: dan.sell[t] } });
+out.push({ topic: NR.T('hems/meritve'), payload: { dan: dan.dan, t, ura: hh, dt: dan.dt, pv: dan.pvAct[t], base: dan.baseAct[t], buy: dan.buy[t], sell: dan.sell[t] } });
 context.set('s', s);
 return [out, { payload: 'Dan ' + dan.dan + ' · ' + hh }];

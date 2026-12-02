@@ -1,5 +1,9 @@
 """Sestavi flows.json za Node-RED iz funkcij v mapi nr/ in modela src/engine.js."""
-import json, pathlib, hashlib
+import json, pathlib, hashlib, sys
+# Nastavitve (spremeni po potrebi in ponovno zaženi):
+BROKER_HOST = "rlab.lucami.org"   # MQTT posrednik iz vaj; za lokalni Mosquitto: "localhost"
+BROKER_PORT = "1883"
+PREFIX = "ke-hems-vid/"           # predpona tem, da se na skupnem posredniku ne mešamo z drugimi
 here = pathlib.Path(__file__).parent
 rd = lambda n: (here / n).read_text()
 engine = (here / 'engine.js').read_text()
@@ -18,13 +22,11 @@ UIBASE, UITAB = nid('uibase'), nid('uitab')
 G = {k: nid('grp_' + k) for k in ['stanje', 'omrezje', 'nastavitve']}
 nodes.append({'id': TAB, 'type': 'tab', 'label': 'HEMS – digitalni dvojček', 'disabled': False,
               'info': 'Fizična hiša (simulirana) + hiša A s pravili + hiša B, ki jo vodi digitalni dvojček v brskalniku (prototip v3).\nMQTT teme: hems/napoved, hems/meritve, hems/ukaz, hems/stanje/A, hems/stanje/B.'})
-nodes.append({'id': BROKER, 'type': 'mqtt-broker', 'name': 'Lokalni MQTT posrednik', 'broker': 'localhost', 'port': '1883', 'clientid': '', 'autoConnect': True,
+nodes.append({'id': BROKER, 'type': 'mqtt-broker', 'name': 'HEMS MQTT posrednik', 'broker': BROKER_HOST, 'port': BROKER_PORT, 'clientid': '', 'autoConnect': True,
               'usetls': False, 'protocolVersion': '4', 'keepalive': '60', 'cleansession': True, 'autoUnsubscribe': True,
               'birthTopic': '', 'birthQos': '0', 'birthPayload': '', 'birthMsg': {}, 'closeTopic': '', 'closeQos': '0', 'closePayload': '', 'closeMsg': {},
               'willTopic': '', 'willQos': '0', 'willPayload': '', 'willMsg': {}, 'userProps': '', 'sessionExpiry': ''})
 nodes.append({'id': WSL, 'type': 'websocket-listener', 'path': '/ws/hems', 'wholemsg': 'false'})
-nodes.append({'id': UIBASE, 'type': 'ui_base', 'theme': {'name': 'theme-light', 'lightTheme': {'default': '#0094CE', 'baseColor': '#0094CE', 'baseFont': '-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Oxygen-Sans,Ubuntu,Cantarell,Helvetica Neue,sans-serif', 'edited': False}, 'darkTheme': {'default': '#097479', 'baseColor': '#097479', 'baseFont': '-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Oxygen-Sans,Ubuntu,Cantarell,Helvetica Neue,sans-serif', 'edited': False}, 'customTheme': {'name': 'Untitled Theme 1', 'default': '#4B7930', 'baseColor': '#4B7930', 'baseFont': '-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Oxygen-Sans,Ubuntu,Cantarell,Helvetica Neue,sans-serif'}, 'themeState': {}, 'angularTheme': {'primary': 'indigo', 'accents': 'blue', 'warn': 'red', 'background': 'grey', 'palette': 'light'}},
-              'site': {'name': 'HEMS – nadzorna plošča', 'hideToolbar': 'false', 'allowSwipe': 'false', 'lockMenu': 'false', 'allowTempTheme': 'true', 'dateFormat': 'DD.MM.YYYY', 'sizes': {'sx': 48, 'sy': 48, 'gx': 6, 'gy': 6, 'cx': 6, 'cy': 6, 'px': 0, 'py': 0}}})
 nodes.append({'id': UITAB, 'type': 'ui_tab', 'name': 'HEMS', 'icon': 'dashboard', 'order': 1, 'disabled': False, 'hidden': False})
 for i, (k, name, w) in enumerate([('stanje', 'Stanje hiš A in B', 6), ('omrezje', 'Omrežje, baterija in strošek', 12), ('nastavitve', 'Nastavitve simulacije', 6)]):
     nodes.append({'id': G[k], 'type': 'ui_group', 'name': name, 'tab': UITAB, 'order': i + 1, 'disp': True, 'width': str(w), 'collapse': False, 'className': ''})
@@ -32,6 +34,7 @@ for i, (k, name, w) in enumerate([('stanje', 'Stanje hiš A in B', 6), ('omrezje
 def mqtt_out(name, x, y):
     return add({'id': nid(name), 'type': 'mqtt out', 'z': TAB, 'name': 'MQTT objava', 'topic': '', 'qos': '0', 'retain': '', 'respTopic': '', 'contentType': '', 'userProps': '', 'correl': '', 'expiry': '', 'broker': BROKER, 'x': x, 'y': y, 'wires': []})
 def mqtt_in(name, topic, wires, x, y):
+    topic = PREFIX + topic
     return add({'id': nid(name), 'type': 'mqtt in', 'z': TAB, 'name': topic, 'topic': topic, 'qos': '0', 'datatype': 'json', 'broker': BROKER, 'nl': False, 'rap': True, 'rh': 0, 'inputs': 0, 'x': x, 'y': y, 'wires': [wires]})
 def chart(name, label, ymin, ymax, order, x, y, colors):
     return add({'id': nid(name), 'type': 'ui_chart', 'z': TAB, 'name': label, 'group': G['omrezje'], 'order': order, 'width': '12', 'height': '4', 'label': label, 'chartType': 'line',
@@ -49,7 +52,7 @@ COLA, COLB = '#2a78d6', '#eb6834'
 # --- vrstica 1: knjižnica ---
 comment('c1', '1 · Knjižnica: model HEMS + fizika hiše', 'Ob zagonu (zavihek »On Start«) naloži model HEMS (engine.js iz prototipa) in pomožne funkcije v globalni kontekst (HEMS, NR).', 200, 40)
 fn('knjiznica', 'Knjižnica HEMS (On Start)', '// Vsa koda je v zavihku »On Start«.\nreturn null;', 200, 80,
-   init=engine + "\n\n// --- model je zdaj v globalThis.HEMS ---\nglobal.set('HEMS', globalThis.HEMS);\n\n" + rd('knjiznica.js') + "\nnode.status({ fill: 'green', shape: 'dot', text: 'model naložen' });\n")
+   init=engine + "\n\n// --- model je zdaj v globalThis.HEMS ---\nglobal.set('HEMS', globalThis.HEMS);\nglobal.set('HEMS_PREFIX', '" + PREFIX + "');\n\n" + rd('knjiznica.js') + "\nnode.status({ fill: 'green', shape: 'dot', text: 'model naložen' });\n")
 # --- vrstica 2: fizični svet ---
 comment('c2', '2 · Fizični svet: ura, vreme, meritve → MQTT', 'Vsak korak (15 min simuliranega časa) objavi hems/meritve; na začetku dneva še hems/napoved (ohranjeno sporočilo).', 220, 140)
 UTXT = text('t_ura', 'Simulirani čas', 'stanje', 1, 720, 220)

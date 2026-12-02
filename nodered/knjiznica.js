@@ -1,6 +1,9 @@
 // ===== Knjižnica HEMS za Node-RED (pomožne funkcije fizične hiše) =====
 // Pričakuje, da je v globalnem kontekstu že model HEMS (engine.js).
 const H = global.get('HEMS');
+const PRE = global.get('HEMS_PREFIX') || ''; // predpona tem MQTT (npr. 'ke-vid/'), da se na skupnem posredniku ne mešamo z drugimi
+const T = (t) => PRE + t;                  // 'hems/meritve' → 'ke-vid/hems/meritve'
+const odT = (t) => (t && t.startsWith(PRE) ? t.slice(PRE.length) : t); // obratno
 const LOADS = ['hp', 'boiler', 'wash', 'dish', 'ev']; // vodljivi porabniki (osnovna poraba ni vodljiva)
 
 function rng(seed) { // mulberry32 – ponovljivo naključje (isto vreme za hišo A in B)
@@ -67,4 +70,4 @@ function urnikA(napoved) {
   return H.simulate(q, 'A').sched;
 }
 
-global.set('NR', { LOADS, rng, novDan, pravilaBaterija, korak, zacetnoStanje, urnikA });
+global.set('NR', { PRE, T, odT, LOADS, rng, novDan, pravilaBaterija, korak, zacetnoStanje, urnikA });

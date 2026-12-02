@@ -17,10 +17,11 @@ const izvedi = (m, ukaz) => {
   st.krmilnik = ukaz ? 'dvojček' : 'pravila (ni ukaza)';
   context.set('hs', hs); context.set('caka', null);
   node.status({ fill: ukaz ? 'green' : 'yellow', shape: 'dot', text: m.ura + ' · ' + st.krmilnik + ' · ' + st.strosek.toFixed(2) + ' €' });
-  return { topic: 'hems/stanje/B', payload: st };
+  return { topic: NR.T('hems/stanje/B'), payload: st };
 };
 const out = [];
-if (msg.topic === 'hems/napoved') {
+const tp = NR.odT(msg.topic);
+if (tp === 'hems/napoved') {
   const caka = context.get('caka'); if (caka) out.push(izvedi(caka, null)); // zaključi prejšnji dan
   context.set('napoved', msg.payload);
   context.set('urnik', NR.urnikA(msg.payload));
@@ -29,14 +30,14 @@ if (msg.topic === 'hems/napoved') {
 }
 const nap = context.get('napoved');
 if (!nap) return null;
-if (msg.topic === 'hems/meritve') {
+if (tp === 'hems/meritve') {
   if (msg.payload.dan !== nap.dan) return null;
   const caka = context.get('caka');
   if (caka) out.push(izvedi(caka, null)); // dvojček ni odgovoril pravočasno
   context.set('caka', msg.payload);
   return [out];
 }
-if (msg.topic === 'hems/ukaz') {
+if (tp === 'hems/ukaz') {
   const caka = context.get('caka'), u = msg.payload;
   if (caka && u && u.dan === caka.dan && u.t === caka.t) return izvedi(caka, u);
 }
