@@ -41,7 +41,10 @@ Po nekaj sekundah naj bo stanje vozlišč na zavihku *HEMS – digitalni dvojče
 - *Hiša B*: rumena pika, »pravila (ni ukaza)«, dokler dvojček ni povezan;
 - vozlišča MQTT: »connected«.
 
-Nadzorna plošča je na **http://localhost:1880/ui**.
+Nadzorna plošča je na **http://localhost:1880/ui** in ima dva zavihka:
+
+- **HEMS**: ura, merilnika SOC, strošek danes, krmilnik hiše B, grafi moči, SOC in stroška ter nastavitve simulacije;
+- **HEMS – urnik in povzetek**: časovni trak tarife (VT/MT) in porabnikov hiš A in B skozi dan (kdaj teče pralni stroj, polnjenje EV, baterija …) ter dnevni povzetek s stolpčnim grafom stroškov po dnevih in skupnim prihrankom. Nova vrstica povzetka se pojavi ob koncu vsakega dneva. Brez povezanega dvojčka je prihranek 0 €, ker hiša B takrat deluje po pravilih kot hiša A.
 
 ## 3. Povezava digitalnega dvojčka
 
