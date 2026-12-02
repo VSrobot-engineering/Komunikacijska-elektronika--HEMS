@@ -50,6 +50,15 @@
   "hidden": false
  },
  {
+  "id": "ac908197c55a56ff",
+  "type": "ui_tab",
+  "name": "HEMS – urnik in povzetek",
+  "icon": "event_note",
+  "order": 2,
+  "disabled": false,
+  "hidden": false
+ },
+ {
   "id": "7688c6085a25c8e4",
   "type": "ui_group",
   "name": "Stanje hiš A in B",
@@ -86,7 +95,7 @@
   "id": "9e23ede7fc202fc7",
   "type": "ui_group",
   "name": "Urnik porabnikov in tarifa (današnji dan)",
-  "tab": "e0d9d8bfc6338417",
+  "tab": "ac908197c55a56ff",
   "order": 4,
   "disp": true,
   "width": "16",
@@ -97,7 +106,7 @@
   "id": "8d38cdf600de36f2",
   "type": "ui_group",
   "name": "Dnevni povzetek",
-  "tab": "e0d9d8bfc6338417",
+  "tab": "ac908197c55a56ff",
   "order": 5,
   "disp": true,
   "width": "8",

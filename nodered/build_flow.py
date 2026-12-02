@@ -28,8 +28,10 @@ nodes.append({'id': BROKER, 'type': 'mqtt-broker', 'name': 'HEMS MQTT posrednik'
               'willTopic': '', 'willQos': '0', 'willPayload': '', 'willMsg': {}, 'userProps': '', 'sessionExpiry': ''})
 nodes.append({'id': WSL, 'type': 'websocket-listener', 'path': '/ws/hems', 'wholemsg': 'false'})
 nodes.append({'id': UITAB, 'type': 'ui_tab', 'name': 'HEMS', 'icon': 'dashboard', 'order': 1, 'disabled': False, 'hidden': False})
+UITAB2 = nid('uitab2')
+nodes.append({'id': UITAB2, 'type': 'ui_tab', 'name': 'HEMS – urnik in povzetek', 'icon': 'event_note', 'order': 2, 'disabled': False, 'hidden': False})
 for i, (k, name, w) in enumerate([('stanje', 'Stanje hiš A in B', 6), ('omrezje', 'Omrežje, baterija in strošek', 12), ('nastavitve', 'Nastavitve simulacije', 6), ('urnik', 'Urnik porabnikov in tarifa (današnji dan)', 16), ('povzetek', 'Dnevni povzetek', 8)]):
-    nodes.append({'id': G[k], 'type': 'ui_group', 'name': name, 'tab': UITAB, 'order': i + 1, 'disp': True, 'width': str(w), 'collapse': False, 'className': ''})
+    nodes.append({'id': G[k], 'type': 'ui_group', 'name': name, 'tab': UITAB2 if k in ('urnik', 'povzetek') else UITAB, 'order': i + 1, 'disp': True, 'width': str(w), 'collapse': False, 'className': ''})
 
 def mqtt_out(name, x, y):
     return add({'id': nid(name), 'type': 'mqtt out', 'z': TAB, 'name': 'MQTT objava', 'topic': '', 'qos': '0', 'retain': '', 'respTopic': '', 'contentType': '', 'userProps': '', 'correl': '', 'expiry': '', 'broker': BROKER, 'x': x, 'y': y, 'wires': []})
