@@ -2601,12 +2601,18 @@ window.NR_BODIES = {"knjiznica": "// ===== Knjižnica HEMS za Node-RED (pomožne
       ws.onopen = () => { opened = true; twinStatus('povezano z Node-RED', 'ok'); ws.send(JSON.stringify({ zahteva: 'napoved' })); };
       ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m && m.topic) twinHandle(m.topic, m.payload); };
       ws.onerror = () => twinStatus('napaka povezave – ali Node-RED teče?', 'err');
-      ws.onclose = () => { if (TW.ws === ws) { twinStatus(opened ? 'povezava zaprta' : 'ni povezave – ali Node-RED teče?', 'err'); TW.ws = null; TW.run = false; $('twGo').textContent = '▶ Poveži'; } };
+      ws.onclose = () => {
+        if (TW.ws !== ws) return; // uporabnik je prekinil sam
+        TW.ws = null;
+        // samodejna ponovna povezava (npr. po ponovni namestitvi toka v Node-RED)
+        twinStatus((opened ? 'povezava prekinjena' : 'ni povezave – ali Node-RED teče?') + ' · ponovno čez 3 s …', 'warn');
+        TW.retry = setTimeout(() => { if (TW.run && !TW.ws) twinStart(); }, 3000);
+      };
     }
     twinRecompute();
   }
   function twinStop(keepStatus) {
-    clearInterval(TW.timer); TW.timer = null; TW.sim = null;
+    clearInterval(TW.timer); TW.timer = null; TW.sim = null; clearTimeout(TW.retry);
     if (TW.ws) { const w = TW.ws; TW.ws = null; try { w.close(); } catch (e) { /* */ } }
     TW.run = false;
     if ($('twGo')) $('twGo').textContent = '▶ Poveži';
